@@ -1,0 +1,29 @@
+{% extends "_base.md.j2" %}
+{% block mudar %}
+- **Change:** investigate and fix the cause of the failures; there is no automatic action for jobs that still partially succeed.
+- **Situation:** {{ ev.execucoes }} runs, {{ ev.pct_sucesso }}% success; last code `{{ ev.ultimo_codigo }}`.
+{% endblock %}
+{% block antes %}
+- **Owner:** `{{ x.dono or ev.dono }}`.
+- Check whether failures are transient (timeout, capacity) or code/data related.
+{% endblock %}
+{% block como %}
+1. Open the latest failed runs: {{ f.link or host + "/jobs/" + f.objeto_id }} → *Runs*.
+2. Group by termination code:
+
+```sql
+SELECT result_state, termination_code, count(*) AS runs
+FROM system.lakeflow.job_run_timeline
+WHERE job_id = '{{ f.objeto_id }}' AND period_start_time >= current_date() - 30 AND result_state IS NOT NULL
+GROUP BY ALL ORDER BY runs DESC
+```
+
+3. Transient failures: set `max_retries` and `min_retry_interval_millis` only on idempotent tasks. Code or data failures: fix them and add a quality check before the write.
+4. Configure failure notifications (*Job notifications*) for the owner.
+{% endblock %}
+{% block validar %}
+- The success rate should go up over the next runs (same query).
+{% endblock %}
+{% block desfazer %}
+- Not applicable: this guide changes no configuration.
+{% endblock %}

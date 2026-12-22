@@ -1,0 +1,43 @@
+{% extends "_base.md.j2" %}
+{% block mudar %}
+- **Campo:** `autotermination_minutes` de **{{ p.atual or "0 (desligado)" }}** para **{{ p.minutos }}** minutos.
+{% endblock %}
+{% block antes %}
+- **Quem usa o cluster:** dono `{{ x.owned_by or "—" }}`. Avise os usuários: depois de {{ p.minutos }} min sem atividade o cluster desliga e a próxima célula espera a partida (3 a 6 min).
+- **Reinício:** se o cluster estiver ligado, editar a configuração o reinicia. Faça numa janela combinada.
+- **Permissão necessária:** "Pode gerenciar" (CAN_MANAGE) no cluster.
+{% endblock %}
+{% block como %}
+**Pela interface:** Compute → cluster `{{ f.objeto_nome }}` → **Edit** → *Terminate after* = `{{ p.minutos }}` minutes of inactivity → **Confirm**.
+Link: {{ f.link or host + "/compute/clusters/" + f.objeto_id }}
+
+**Pela CLI:**
+
+```bash
+databricks clusters get {{ f.objeto_id }} > cluster-antes.json   # guarda o estado atual
+databricks api post /api/2.1/clusters/update --json '{"cluster_id": "{{ f.objeto_id }}", "update_mask": "autotermination_minutes", "cluster": {"autotermination_minutes": {{ p.minutos }}}}'
+```
+
+**Pela API REST:**
+
+```bash
+curl -X POST "{{ host }}/api/2.1/clusters/update" -H "Authorization: Bearer $TOKEN" \
+  -d '{"cluster_id": "{{ f.objeto_id }}", "update_mask": "autotermination_minutes", "cluster": {"autotermination_minutes": {{ p.minutos }}}}'
+```
+
+**No código (se o cluster vem de Terraform ou bundle):** ajuste `autotermination_minutes = {{ p.minutos }}` no recurso `databricks_cluster` ou no YAML do bundle e implante pela esteira. Considere uma compute policy que fixe o limite para todos os clusters interativos.
+{% endblock %}
+{% block validar %}
+- `databricks clusters get {{ f.objeto_id }}` deve mostrar `"autotermination_minutes": {{ p.minutos }}`.
+
+```sql
+-- Conferência nas system tables (pode levar algumas horas para aparecer)
+SELECT cluster_id, auto_termination_minutes, change_time
+FROM system.compute.clusters
+WHERE cluster_id = '{{ f.objeto_id }}'
+ORDER BY change_time DESC LIMIT 1
+```
+{% endblock %}
+{% block desfazer %}
+- Volte o campo para `{{ p.atual or 0 }}` pela interface ou com o mesmo comando, trocando o valor. O estado anterior está em `cluster-antes.json`.
+{% endblock %}

@@ -1,0 +1,43 @@
+{% extends "_base.md.j2" %}
+{% set cols = x.colunas_particao if x.colunas_particao is iterable and x.colunas_particao is not string and x.colunas_particao else ["<column>"] %}
+{% block mudar %}
+- **Change:** replace the partitioning of table `{{ f.objeto_nome }}` with **Liquid Clustering**.
+- **Evidence:** partitioned by {{ ev.colunas_particao }}; {{ ev.gb_ativos }} GB in {{ ev.arquivos_ativos }} files ({{ ev.mb_por_arquivo }} MB per file); {{ ev.leituras_periodo }} reads in the period.
+- **Why:** small partitions create small files and slow reads; Liquid Clustering organizes data without physical partitions and adapts to the query pattern.
+{% endblock %}
+{% block antes %}
+- **One-off cost:** `OPTIMIZE FULL` rewrites the whole table once; run it off-peak.
+- **Readers and writers:** queries filtering on the partition column keep working; jobs writing with `partitionBy` or per-partition `replaceWhere` need adjusting.
+- **Start with the most read tables** (the findings already come in that order), one table at a time.
+{% endblock %}
+{% block como %}
+**Managed with Predictive Optimization:** let Databricks choose the keys:
+
+```sql
+ALTER TABLE {{ f.objeto_id }} CLUSTER BY AUTO
+```
+
+**Or on the same columns as the current partitioning:**
+
+```sql
+ALTER TABLE {{ f.objeto_id }} CLUSTER BY ({{ cols | join(", ") }})
+```
+
+Partitioned tables may require recreating the table with `CLUSTER BY` (CTAS or `CREATE OR REPLACE TABLE … CLUSTER BY … AS SELECT`) if the `ALTER` is not accepted; check the Liquid Clustering documentation.
+
+**Rewrite existing data:**
+
+```sql
+OPTIMIZE {{ f.objeto_id }} FULL
+```
+{% endblock %}
+{% block validar %}
+- The table detail should show the clustering columns and fewer files:
+
+```sql
+DESCRIBE DETAIL {{ f.objeto_id }}
+```
+{% endblock %}
+{% block desfazer %}
+- `ALTER TABLE {{ f.objeto_id }} CLUSTER BY NONE` turns clustering off; going back to partitions requires recreating the table with `PARTITIONED BY`.
+{% endblock %}

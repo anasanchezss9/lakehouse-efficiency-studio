@@ -1,0 +1,11 @@
+{% extends "_base.md.j2" %}
+{% block como %}
+1. Abra o objeto: {{ f.link or host }}
+2. Revise a evidência do achado com o dono e defina a correção.
+{% endblock %}
+{% block validar %}
+- Rode o scan de novo depois da correção.
+{% endblock %}
+{% block desfazer %}
+- Volte a configuração anterior registrada antes da mudança.
+{% endblock %}

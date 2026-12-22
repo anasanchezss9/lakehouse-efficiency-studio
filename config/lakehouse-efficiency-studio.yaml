@@ -1,0 +1,125 @@
+# Configuração de instalação do Lakehouse Efficiency Studio.
+# O install/prereqs.py lê este arquivo, prepara o workspace e grava app/les_config.yaml,
+# que o app lê na partida. Parâmetros editáveis em tempo de execução ficam na tabela
+# <schema_controle>.configuracao (Fase 2: tela de administração).
+#
+# Este arquivo vem com os valores da instância de demonstração (dados sintéticos).
+
+versao_config: 1
+
+# producao: as views de fontes apontam para system.*; demo: para as tabelas sintéticas.
+modo: demo
+preset_demo: varejo-streaming-pesado
+# Fonte padrão da análise em modo demo: sintetico | real | misto (real e sintético lado a lado).
+# Em modo producao a fonte é sempre real.
+fonte_dados: sintetico
+
+organizacao:
+  nome: "Aurora Varejo (empresa fictícia)"   # em modo demo, só nos dados sintéticos
+  nome_real: ""                   # em modo demo, nos dados reais (vazio: nome do workspace hub)
+  logo: ""                      # URL ou caminho em /static/brand/; vazio usa só o nome
+
+cloud: gcp                      # gcp | aws | azure (escolhe o adaptador de cloud)
+regiao: us-east4
+idioma_padrao: pt-BR            # pt-BR | en
+fuso_horario: America/Sao_Paulo # horários de acesso na aba Tempestividade (C45) e agendamentos sugeridos
+tema: neutro                    # neutro | databricks
+
+moeda: BRL
+cambio: 5.40                    # unidades da moeda por 1 USD (preço de lista vem em USD)
+desconto: 0.0                   # desconto contratual geral, 0.0 a 1.0
+
+# Unity Catalog. No workspace de demo não há storage padrão para catálogo novo,
+# então o app usa schemas próprios num catálogo existente.
+catalogo_app: main                    # A PREENCHER: catálogo existente onde o app cria os schemas
+schema_app: les_demo
+schema_controle: les_demo_controle
+schema_fontes: les_demo_fontes
+schema_fontes_real: les_demo_fontes_real   # só em modo demo: views sobre as system tables reais (validação)
+schema_sintetico: les_demo_sintetico     # só em modo demo
+
+app_nome: lakehouse-efficiency-studio   # nome do Databricks App (o mesmo de --var app_name no bundle deploy)
+warehouse_id: "<ID_DO_SQL_WAREHOUSE_SERVERLESS>"   # A PREENCHER
+workspace_hub: "https://<HOST_DO_WORKSPACE>"         # A PREENCHER
+llm_endpoint: databricks-claude-sonnet-5-5
+
+tag_chargeback:
+  chave: area
+  valores: [vendas, logistica, marketing, financeiro, plataforma, dados]
+
+orquestrador_externo:
+  nome: Airflow
+  # Remove datas e sufixos que o orquestrador acrescenta ao run_name das execuções SUBMIT_RUN.
+  regex_run_name: '(__|_|-)?\d{4}-?\d{2}-?\d{2}.*$'
+
+fontes_streaming: [Kafka]
+
+# Padrões de nome desta instalação (regex). Vazio desliga o recorte. No demo, os da empresa fictícia.
+padroes:
+  regex_sandbox: '(?i)sandbox'                       # catálogos de exploração (C09)
+  regex_safra: '(?i)(^|_)(19|20)\d{2}[_-]?(0[1-9]|1[0-2])([_-]?(0[1-9]|[12]\d|3[01]))?($|_)'  # tabelas com data no nome
+  regex_camada_ingestao: '(?i)(^|[._])(raw|bronze)'  # camada de entrada (C35)
+  regex_rede_privada: '(?i)^(ing_|cdc_)'             # jobs da camada de entrada: rede privada sem serverless (C34)
+  tag_rede_privada: rede_privada
+  regex_policy_jobs: '(?i)workflows'                 # policy de autoatendimento de workflows (C02)
+
+# Orçamento mensal por área (valor da tag de chargeback), na moeda da instalação (C36).
+orcamentos:
+  dados: 170000
+  marketing: 20000
+  financeiro: 15000
+  vendas: 2500
+  logistica: 1000
+  plataforma: 5000
+
+# Limiares desta instalação por cima de app/rules/thresholds.yaml.
+limiares:
+  C14:
+    falhas_consecutivas: 3
+
+grupos:
+  usuarios: les-usuarios
+  aprovadores: les-aprovadores
+  admins: les-admins
+
+executor:
+  nome: sp-les-executor
+  client_id: ""                 # preenchido pelo install/executor.py
+  secret_scope: les-demo
+  secret_key: executor-client-secret
+  # Hosts em que o SP executor foi adicionado e pode agir.
+  workspaces:
+    - "https://<HOST_DO_WORKSPACE>"
+
+modo_automatico:
+  global: ligado                # ligado | desligado
+  por_acao:
+    definir_auto_termination: ligado
+    pausar_job: ligado
+    aplicar_tag: ligado
+    migrar_job_compute: ligado          # risco médio 
+    ligar_photon: ligado                # risco médio 
+    modo_performance_standard: ligado   # risco médio: serverless agendado para o modo standard (C41)
+    ajustar_agendamento: ligado         # risco médio: cron do job até a cadência necessária pelos consumidores (C45)
+    auto_stop_warehouse: ligado
+    min_clusters_warehouse: ligado      # baixo risco: min_num_clusters -> 1 no warehouse (C40)
+    quarentena_tabela: ligado
+    predictive_optimization: ligado
+
+aprovacao:
+  # Aprovação explícita (passo separado, por alguém do grupo de aprovadores) nestes riscos.
+  aprovacao_obrigatoria_riscos: [medio, alto]
+  # Duas pessoas (aprovador diferente de quem pediu). Na instância de demo só há uma pessoa,
+  # então fica só no alto; no cliente, o padrão recomendado é [medio, alto].
+  duas_pessoas_riscos: [alto]
+  exigir_numero_mudanca: false
+
+periodo_padrao_dias: 30
+
+# Checks que não rodam por origem. O C25 lê o information_schema.columns do metastore inteiro (~4 min
+# numa conta grande): no demo fica desligado na fonte real para a análise ao vivo não demorar.
+checks_desligados:
+  real: [C25]
+
+# Experimento do MLflow Tracing (gravado pelo install/prereqs.py; vazio desliga o tracing).
+mlflow_experimento_id: "800139112784642"

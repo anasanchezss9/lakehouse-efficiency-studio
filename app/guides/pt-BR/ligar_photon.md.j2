@@ -1,0 +1,43 @@
+{% extends "_base.md.j2" %}
+{% block mudar %}
+- **Mudança:** `runtime_engine = PHOTON` nos job clusters do job (mesmo runtime, tipo de nó e workers).
+- **Custo × benefício:** com Photon o consumo de DBU por hora fica **{{ x.fator }}x** maior nesta cloud. O custo só cai se a duração cair mais de **{{ "{:.0%}".format(x.equilibrio) }}**; abaixo disso o job fica mais rápido, mas mais caro em DBU.
+- **Hoje:** {{ ev.execucoes }} execuções de ~{{ ev.duracao_media }} min.
+{% endblock %}
+{% block antes %}
+- **Meça antes de decidir:** rode uma execução com Photon e compare duração e DBU com a última sem Photon (consulta abaixo).
+- Photon ajuda em SQL e DataFrame com joins, agregações e leitura de Parquet/Delta; UDFs Python e RDD não aceleram.
+- **Permissão necessária:** "Pode gerenciar" (CAN_MANAGE) no job.
+{% endblock %}
+{% block como %}
+**Pela interface:** Jobs & Pipelines → `{{ f.objeto_nome }}` → *Compute* do job cluster → **Photon acceleration** ligado → *Update*.
+
+**No código (bundle):**
+
+```yaml
+resources:
+  jobs:
+    {{ f.objeto_nome | replace(" ", "_") | replace("-", "_") | lower }}:
+      job_clusters:
+        - job_cluster_key: <chave atual>
+          new_cluster:
+            runtime_engine: PHOTON   # era STANDARD
+```
+
+**Pela CLI:** `databricks jobs get {{ f.objeto_id }} > job-antes.json`, troque `runtime_engine` para `PHOTON` em cada `new_cluster` e aplique com `databricks jobs reset --json @job-depois.json`.
+{% endblock %}
+{% block validar %}
+- Compare duração e DBU das execuções (o billing chega com algumas horas de atraso):
+
+```sql
+SELECT r.run_id, r.period_start_time, timestampdiff(SECOND, r.period_start_time, r.period_end_time) / 60 AS minutos,
+       b.product_features.is_photon AS photon, sum(b.usage_quantity) AS dbus
+FROM system.lakeflow.job_run_timeline r
+LEFT JOIN system.billing.usage b ON b.usage_metadata.job_run_id = r.run_id
+WHERE r.job_id = '{{ f.objeto_id }}' AND r.period_start_time >= current_date() - 7 AND r.result_state = 'SUCCEEDED'
+GROUP BY ALL ORDER BY r.period_start_time
+```
+{% endblock %}
+{% block desfazer %}
+- Volte `runtime_engine` para `STANDARD` (ou restaure o `job-antes.json` com `jobs reset`).
+{% endblock %}

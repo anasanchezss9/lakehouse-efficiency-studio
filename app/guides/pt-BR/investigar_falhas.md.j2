@@ -1,0 +1,29 @@
+{% extends "_base.md.j2" %}
+{% block mudar %}
+- **Mudança:** investigar e corrigir a causa das falhas; não há ação automática para jobs que ainda têm sucesso parcial.
+- **Situação:** {{ ev.execucoes }} execuções, {{ ev.pct_sucesso }}% de sucesso; último código `{{ ev.ultimo_codigo }}`.
+{% endblock %}
+{% block antes %}
+- **Dono:** `{{ x.dono or ev.dono }}`.
+- Veja se as falhas são transitórias (timeout, capacidade) ou de código/dados.
+{% endblock %}
+{% block como %}
+1. Abra as últimas execuções com falha: {{ f.link or host + "/jobs/" + f.objeto_id }} → *Runs*.
+2. Agrupe por código de término:
+
+```sql
+SELECT result_state, termination_code, count(*) AS execucoes
+FROM system.lakeflow.job_run_timeline
+WHERE job_id = '{{ f.objeto_id }}' AND period_start_time >= current_date() - 30 AND result_state IS NOT NULL
+GROUP BY ALL ORDER BY execucoes DESC
+```
+
+3. Falhas transitórias: configure `max_retries` e `min_retry_interval_millis` só nas tarefas idempotentes. Falhas de código ou dado: corrija e adicione validação de qualidade antes da escrita.
+4. Configure alerta de falha (*Job notifications*) para o dono.
+{% endblock %}
+{% block validar %}
+- O percentual de sucesso deve subir nas próximas execuções (mesma consulta).
+{% endblock %}
+{% block desfazer %}
+- Não se aplica: nenhuma configuração é alterada por este guia.
+{% endblock %}

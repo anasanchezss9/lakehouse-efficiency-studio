@@ -1,0 +1,31 @@
+{% extends "_base.md.j2" %}
+{% block mudar %}
+- **Change:** mark the table with the tag `quarentena=pendente` and a comment so the owner confirms whether it is still used. **Never delete** at this step.
+- **Evidence:** written on {{ ev.dias_com_escrita }} days and no reads in lineage; producer {{ ev.produtor }}.
+{% endblock %}
+{% block antes %}
+- **Confirm with the owner** of the table and of the producer: lineage does not see direct storage reads or tools outside Unity Catalog.
+- **Required permission:** `APPLY TAG` and `MODIFY` on the table.
+{% endblock %}
+{% block como %}
+**With SQL:**
+
+```sql
+ALTER TABLE {{ f.objeto_id }} SET TAGS ('quarentena' = 'pendente', 'quarentena_desde' = '{{ hoje }}');
+COMMENT ON TABLE {{ f.objeto_id }} IS 'Quarantined since {{ hoje }}: no reads for 90 days. Talk to the platform team before using it.'
+```
+
+**After the owner confirms:** stop the producer (job or pipeline) or remove the table from its outputs. Dropping the table is the owner's decision and stays outside the app.
+{% endblock %}
+{% block validar %}
+```sql
+SELECT tag_name, tag_value FROM system.information_schema.table_tags
+WHERE catalog_name || '.' || schema_name || '.' || table_name = '{{ f.objeto_id }}'
+```
+{% endblock %}
+{% block desfazer %}
+```sql
+ALTER TABLE {{ f.objeto_id }} UNSET TAGS ('quarentena', 'quarentena_desde')
+```
+- Restore the previous comment with `COMMENT ON TABLE`.
+{% endblock %}

@@ -1,0 +1,50 @@
+{% extends "_base.md.j2" %}
+{% block mudar %}
+- **Mudança:** pausar o agendamento (`pause_status = PAUSED`), sem apagar o job, o código ou os dados.
+- **Situação:** {{ ev.execucoes }} execuções em 30 dias, {{ ev.pct_sucesso }}% de sucesso; último resultado `{{ ev.ultimo_resultado }}` (`{{ ev.ultimo_codigo }}`).
+{% endblock %}
+{% block antes %}
+- **Dono do job:** `{{ x.dono or ev.dono }}`. Combine a pausa com ele e mande o aviso abaixo.
+- **Dependentes:** confira se outro job dispara este (tarefa *Run Job*) ou se ele faz parte de uma cadeia.
+- **Gerenciado como código?** Se o job vem de um bundle ou do Terraform, pause no repositório; a próxima implantação desfaria a pausa feita na interface.
+- **Permissão necessária:** "Pode gerenciar" (CAN_MANAGE) no job.
+{% endblock %}
+{% block como %}
+**Pela interface:** Jobs & Pipelines → `{{ f.objeto_nome }}` → painel *Schedules & Triggers* → **Pause**. Acrescente à descrição: "Pausado em {{ hoje }} após {{ ev.execucoes }} falhas seguidas."
+Link: {{ f.link or host + "/jobs/" + f.objeto_id }}
+
+**Pela CLI:**
+
+```bash
+databricks jobs get {{ f.objeto_id }} > job-antes.json   # guarda o estado atual
+# Edite o bloco schedule (ou trigger/continuous) do job-antes.json para "pause_status": "PAUSED" e aplique:
+databricks jobs update --json '{"job_id": {{ f.objeto_id }}, "new_settings": {"schedule": {"quartz_cron_expression": "<expressão atual>", "timezone_id": "<fuso atual>", "pause_status": "PAUSED"}, "tags": {"les-pausado": "{{ hoje }}"}}}'
+```
+
+**No código (bundle):**
+
+```yaml
+resources:
+  jobs:
+    {{ f.objeto_nome | replace(" ", "_") | lower }}:
+      schedule:
+        pause_status: PAUSED   # era UNPAUSED
+```
+
+**Aviso ao dono (copie e envie):**
+
+> O job "{{ f.objeto_nome }}" falhou em todas as {{ ev.execucoes }} execuções dos últimos 30 dias e teve o agendamento pausado em {{ hoje }}. Nada foi apagado. Quando corrigir a causa, reative o agendamento.
+{% endblock %}
+{% block validar %}
+- `databricks jobs get {{ f.objeto_id }}` deve mostrar `"pause_status": "PAUSED"`.
+- Nenhuma execução nova do job deve aparecer:
+
+```sql
+SELECT run_id, period_start_time, result_state
+FROM system.lakeflow.job_run_timeline
+WHERE job_id = '{{ f.objeto_id }}' AND period_start_time >= current_date()
+```
+{% endblock %}
+{% block desfazer %}
+- Na interface, **Resume** no agendamento; ou o mesmo `jobs update` com `"pause_status": "UNPAUSED"`. O estado anterior está em `job-antes.json`.
+{% endblock %}

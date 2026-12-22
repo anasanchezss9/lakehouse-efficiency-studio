@@ -1,0 +1,76 @@
+{% extends "_base.md.j2" %}
+{% set vazio = {"custo_mensal": "—"} %}
+{% set cm = x.caminhos if x.caminhos is mapping else {} %}
+{% set c = {"pool": cm.get("pool", vazio), "serverless": cm.get("serverless", vazio), "job_compute": cm.get("job_compute", vazio), "all_purpose": cm.get("all_purpose", vazio)} %}
+{% set rede = x.rede if x.rede is mapping else {"precisa": false, "sinal": "—", "confianca": "—"} %}
+{% set motivo = x.motivo_txt[lang] if x.motivo_txt is mapping else "—" %}
+{% block mudar %}
+- **Recommended path** for job `{{ f.objeto_nome }}`, today on the shared all-purpose cluster `{{ x.cluster_nome }}`: **{{ {"serverless": "(b) serverless", "pool": "(a) job compute with an instance pool", "job_compute": "(c) job compute without a pool", "all_purpose": "(d) keep the all-purpose cluster, right-sized"}.get(x.caminho, x.caminho) }}**.
+- **Reason:** {{ motivo }}.
+- **Evidence:** {{ ev.execucoes_dia }} runs/day with a median duration of {{ ev.duracao_p50_min }} min; job cluster startup of {{ ev.partida_min }} min ({{ "measured on the workspace job clusters" if x.partida_fonte == "medida" else "partida_job_cluster_min parameter" }}).
+- **Monthly comparison:** (a) pool {{ cfg.moeda }} {{ c.pool.custo_mensal }} · (b) serverless {{ cfg.moeda }} {{ c.serverless.custo_mensal }} (range {{ cfg.moeda }} {{ ev.faixa_serverless_min_mensal }} to {{ ev.faixa_serverless_max_mensal }}) · (c) job compute without a pool {{ cfg.moeda }} {{ c.job_compute.custo_mensal }} and +{{ ev.partida_min }} min per run · (d) current all-purpose {{ cfg.moeda }} {{ c.all_purpose.custo_mensal }}.
+{% endblock %}
+{% block antes %}
+- **Decision rule:** serverless is the default when startup outweighs the run or the job does not access the internal network. Pool or right-sized all-purpose only when the job needs the internal network (databases, Kafka/Debezium, on-premises files) and serverless has no NCC (Private Link / Private Service Connect).
+- **Internal network:** {{ "yes" if rede.precisa else "no" }} (signal: {{ rede.sinal }}, confidence {{ rede.confianca }}). Confirm with the job owner before changing.
+- **Dependencies:** libraries installed on the all-purpose cluster must move to the job (serverless environment or task `libraries`).
+{% endblock %}
+{% block como %}
+### (b) Serverless — no startup
+
+**In the UI:** Jobs & Pipelines → job → task → *Compute* → **Serverless**. Run it once or twice and compare duration and cost.
+
+```yaml
+resources:
+  jobs:
+    my_job:
+      environments:
+        - environment_key: default
+          spec: {client: "2", dependencies: ["<all-purpose packages>"]}
+      tasks:
+        - task_key: main
+          environment_key: default     # no existing_cluster_id: the task runs on serverless
+```
+
+### (a) Job compute with an instance pool — startup in seconds
+
+1. **Compute → Pools → Create pool** with node type `{{ x.worker_node_type }}`, **Min idle instances = 1** (or the job's node count) and *Idle instance auto termination* longer than the interval between runs.
+2. In the task, replace `existing_cluster_id` with a `new_cluster` using the pool's `instance_pool_id` and `driver_instance_pool_id`.
+3. The pool's idle VM is paid 24x7 (no DBU); the DBU becomes the jobs DBU.
+
+```yaml
+      job_clusters:
+        - job_cluster_key: short
+          new_cluster:
+            spark_version: <current runtime>
+            instance_pool_id: <pool>
+            driver_instance_pool_id: <pool>
+            num_workers: {{ x.workers }}
+```
+
+### (c) Job compute without a pool — comparison only
+
+Each run waits ~{{ ev.partida_min }} min for the cluster: for a {{ ev.duracao_p50_min }}-min job it gets slower and may cost more ({{ cfg.moeda }} {{ c.job_compute.custo_mensal }} vs {{ cfg.moeda }} {{ c.all_purpose.custo_mensal }} per month). Not recommended here.
+
+### (d) Keep the shared all-purpose cluster, right-sized
+
+- **Short auto-termination** (e.g. 10–15 min) so the cluster is not up outside the jobs' window.
+- **Consolidate** the cluster's short jobs into one scheduled (or continuous) multitask job with a job cluster shared across tasks: one startup per cycle instead of one per job.
+- Cluster **policy** with a maximum size and the area tag.
+
+**Runs and duration of the job in the period:**
+
+```sql
+SELECT date(period_start_time) AS day, count(DISTINCT run_id) AS runs,
+       percentile(timestampdiff(SECOND, period_start_time, period_end_time), 0.5) / 60 AS median_min
+FROM system.lakeflow.job_run_timeline
+WHERE job_id = '{{ f.objeto_id }}' AND period_start_time >= current_date() - 7
+GROUP BY ALL ORDER BY 1
+```
+{% endblock %}
+{% block validar %}
+- After the switch, each run's end-to-end duration should stay the same or drop and the cost should fall within the comparison; the job's billing then shows under `usage_metadata.job_id`.
+{% endblock %}
+{% block desfazer %}
+- Point the task back to the all-purpose `existing_cluster_id` (UI or bundle) and redeploy. Delete the pool if unused.
+{% endblock %}

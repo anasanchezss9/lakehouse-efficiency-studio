@@ -1,0 +1,45 @@
+# {{ titulo }}
+
+> Guia de passo a passo gerado pelo Lakehouse Efficiency Studio em {{ hoje }} para {{ org }}.
+> **Este guia não altera nada no ambiente**: quem executa é o seu time. Template `{{ template }}` v{{ versao }}.
+
+## 1. O que vai mudar e por quê
+
+- **Objeto:** {{ f.objeto_tipo }} `{{ f.objeto_nome }}` (`{{ f.objeto_id }}`), workspace **{{ f.workspace_nome }}**.
+{% block mudar %}{% endblock %}
+{% if f.economia_mensal %}
+- **Economia estimada:** {{ econ }} por mês (estimativa; confiança {{ f.confianca }}, amostra {{ f.amostra }}).
+{% endif %}
+
+{{ resumo }}
+{% if ia.por_que %}
+
+{{ ia.por_que }}
+{% endif %}
+
+## 2. Antes de começar
+
+- **Aprovação:** siga a gestão de mudanças da {{ org }} (registre o número da mudança, se exigido).
+{% block antes %}{% endblock %}
+{% if ia.impacto %}
+- **Impacto:** {{ ia.impacto }}
+{% endif %}
+
+## 3. Como fazer
+
+{% block como %}{% endblock %}
+
+## 4. Como validar
+
+{% block validar %}{% endblock %}
+- No próximo scan do Lakehouse Efficiency Studio, o achado deve sumir ou mudar de valor.
+
+## 5. Como desfazer
+
+{% block desfazer %}{% endblock %}
+{% if ia.observacoes %}
+
+## Observações
+
+{{ ia.observacoes }}
+{% endif %}

@@ -1,0 +1,40 @@
+{% extends "_base.md.j2" %}
+{% block mudar %}
+- **O que é:** a base de custo da ingestão por streaming da tabela `{{ f.objeto_nome }}` para comparar três caminhos numa POC: o atual (produtor + Kafka + Debezium), o **Zerobus Ingest** (o Debezium escreve direto na tabela, sem Kafka) e o **Lakeflow Connect** (CDC do banco com gateway na rede da {{ org }}).
+- **Evidência:** {{ ev.escritas_dia }} escritas/dia; {{ ev.gb_dia }} GB/dia; produtor {{ ev.produtor }}.
+- **Colunas (por mês):** atual {{ cfg.moeda }} {{ ev.custo_atual_mensal }} · Zerobus {{ cfg.moeda }} {{ ev.zerobus_mensal }} · Lakeflow Connect {{ cfg.moeda }} {{ ev.lakeflow_connect_mensal }}. Não há uma "economia": o custo de Kafka, Debezium, rede e gateway entra pelos parâmetros `limiares.C35.*`.
+{% endblock %}
+{% block antes %}
+- **Informe os custos externos** (Kafka, Debezium) em `limiares.C35.kafka_usd_mes` e `debezium_usd_mes` para a comparação fechar.
+- **Zerobus** mantém o Debezium e tira o Kafka; é cobrado em DBU de Jobs Serverless por GB ingerido.
+- **Lakeflow Connect para bancos** tira o Kafka e o Debezium, mas tem um gateway classic ligado 24/7 na rede do banco e precisa de Change Tracking ou CDC no banco (com os objetos utilitários e as permissões do usuário de ingestão).
+- **GB/dia** só existe para tabelas managed com histórico de tamanho; externas ficam sem a simulação.
+{% endblock %}
+{% block como %}
+**POC Zerobus (uma tabela):** configure o Debezium Server com o destino Zerobus apontando para uma tabela nova, rode em paralelo ao fluxo atual por alguns dias e compare o billing:
+
+```sql
+SELECT usage_date, billing_origin_product, round(sum(usage_quantity), 2) AS dbu
+FROM system.billing.usage
+WHERE billing_origin_product IN ('LAKEFLOW_CONNECT', 'JOBS') AND usage_date >= current_date() - 7
+GROUP BY ALL ORDER BY usage_date
+```
+
+**POC Lakeflow Connect (CDC já ativo no banco):** crie a conexão, o gateway e o pipeline de ingestão para as mesmas tabelas; meça o gateway (classic, 24/7) e o pipeline (serverless) separados.
+
+**Escritas e tamanho da tabela:**
+
+```sql
+SELECT snapshot_date, round(active_bytes / 1e9, 1) AS gb
+FROM system.storage.table_metrics_history
+WHERE catalog_name || '.' || schema_name || '.' || table_name = '{{ f.objeto_id }}'
+  AND snapshot_date >= current_date() - 30
+ORDER BY snapshot_date
+```
+{% endblock %}
+{% block validar %}
+- Compare as três colunas com o custo medido na POC (billing do Databricks + fatura do Kafka e do Debezium) antes de decidir.
+{% endblock %}
+{% block desfazer %}
+- A POC roda em paralelo: basta parar o destino novo; o fluxo atual não muda.
+{% endblock %}

@@ -1,0 +1,9 @@
+command: ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8000"]
+
+# O application ID do SP executor e o experimento do MLflow vêm de les_config.yaml (gravados pelos scripts de
+# instalação); aqui ficam só o warehouse e o segredo do executor, que chegam pelos recursos do app no bundle.
+env:
+  - name: DATABRICKS_WAREHOUSE_ID
+    valueFrom: sql-warehouse
+  - name: LES_EXECUTOR_CLIENT_SECRET
+    valueFrom: executor-secret

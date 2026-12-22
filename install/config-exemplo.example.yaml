@@ -1,0 +1,115 @@
+# Configuração de exemplo para a instalação num cliente (empresa fictícia). FORA do produto genérico: nenhum código
+# lê este arquivo. Na sessão de instalação, copie para config/lakehouse-efficiency-studio.yaml, preencha os
+# campos marcados com "A CONFIRMAR" / "A PREENCHER" e só então rode install/prereqs.py.
+#
+#   cp install/config-exemplo.example.yaml config/lakehouse-efficiency-studio.yaml
+#
+# Para um cliente real, crie install/config-<cliente>.example.yaml a partir deste arquivo.
+
+versao_config: 1
+
+modo: producao                  # views de fontes sobre system.*; a fonte é sempre a real
+fonte_dados: real
+
+organizacao:
+  nome: "Empresa Exemplo"
+  nome_real: ""
+  logo: ""                      # A CONFIRMAR: logo do cliente (URL ou /static/brand/<arquivo>); vazio mostra só o nome
+
+cloud: gcp                      # gcp | aws | azure
+# A CONFIRMAR: região do workspace hub. Databricks Apps e o endpoint de IA precisam existir nela.
+regiao: southamerica-east1
+idioma_padrao: pt-BR
+fuso_horario: America/Sao_Paulo
+tema: neutro
+
+moeda: BRL
+cambio: 5.40                    # A CONFIRMAR: câmbio da moeda por 1 USD usado pelo cliente (editável depois no Admin)
+desconto: 0.0                   # A CONFIRMAR: desconto contratual médio dos SKUs de compute (0.0 a 1.0). Se system.billing.account_prices
+                                # existir na conta, o desconto efetivo do contrato substitui este valor
+
+# Unity Catalog. Recomendado: catálogo dedicado, com storage gerenciado e sem grants amplos (INSTALACAO.md, 2.4).
+catalogo_app: les                    # A CONFIRMAR: nome do catálogo dedicado criado pelo cliente
+schema_app: les_app
+schema_controle: les_controle
+schema_fontes: les_fontes
+# Só se o catálogo NÃO for dedicado (herda SELECT de grupos amplos): true filtra as views por current_user().
+restringir_fontes: false
+
+app_nome: lakehouse-efficiency-studio  # o mesmo de --var app_name no bundle deploy
+warehouse_id: "<ID_DO_SQL_WAREHOUSE_SERVERLESS>"     # A PREENCHER
+workspace_hub: "https://<HOST_DO_WORKSPACE_HUB>.gcp.databricks.com"   # A PREENCHER
+llm_endpoint: databricks-claude-sonnet-5-5           # A CONFIRMAR: endpoint de IA disponível na região
+
+tag_chargeback:
+  chave: area                   # A CONFIRMAR: chave da tag de chargeback do cliente
+  valores: []                   # A PREENCHER: valores aceitos pela ação "aplicar tag" (ex.: as áreas do cliente)
+
+orquestrador_externo:
+  nome: "Airflow"
+  # Remove datas e sufixos que o orquestrador acrescenta ao run_name das execuções SUBMIT_RUN. A CALIBRAR com os DAGs.
+  regex_run_name: '(#.*|(__|_|-)?(manual|scheduled)?_{0,2}\d{4}-?\d{2}-?\d{2}.*)$'
+
+fontes_streaming: [Kafka]
+
+padroes:
+  regex_sandbox: '(?i)sandbox'                       # A CONFIRMAR: padrão dos catálogos de exploração (C09)
+  regex_safra: '(?i)(^|_)(19|20)\d{2}[_-]?(0[1-9]|1[0-2])([_-]?(0[1-9]|[12]\d|3[01]))?($|_)'
+  regex_camada_ingestao: '(?i)(^|[._])(raw|bronze)'  # camada de entrada (C35)
+  # Jobs que precisam de rede privada, sem serverless até haver NCC (C34).
+  regex_rede_privada: '(?i)(^|[._-])(raw|ing|cdc)([._-]|$)'   # A CONFIRMAR com o padrão de nome dos jobs de ingestão
+  tag_rede_privada: rede_privada                     # A CONFIRMAR: ou a tag que o cliente já usa
+  regex_policy_jobs: '(?i)workflows'                 # policy de autoatendimento de workflows (C02)
+
+orcamentos: {}                  # A PREENCHER: orçamento mensal por área (valor da tag de chargeback), ex.: dados: 170000
+
+limiares:
+  C14:
+    falhas_consecutivas: 3      # A CONFIRMAR: quantas falhas seguidas o processo do cliente tolera antes de pausar
+  C35:
+    kafka_usd_mes: 0            # A PREENCHER: custo mensal do Kafka (USD)
+
+# Propósito de cada workspace (C39). A CONFIRMAR na primeira análise, na aba Admin (fica gravado com quem e por quê).
+# Sem entrada, vale o inferido pelo nome e pelo mix de gasto. Valores: producao, desenvolvimento, sandbox, bi, ia_apps, misto.
+propositos: {}
+#   "<workspace_id_sandbox>": sandbox
+#   "<workspace_id_ingestao>": producao
+
+grupos:
+  usuarios: les-usuarios        # A CONFIRMAR: ou os nomes do padrão do cliente
+  aprovadores: les-aprovadores
+  admins: les-admins
+
+executor:
+  nome: sp-les-executor
+  client_id: ""                 # preenchido pelo install/executor.py, só quando o modo automático for ligado
+  secret_scope: les
+  secret_key: executor-client-secret
+  workspaces: []                # A CONFIRMAR: workspaces em que o SP executor pode agir
+
+# Começa DESLIGADO: ligar ação por ação depois da aprovação da gestão de mudanças.
+modo_automatico:
+  global: desligado
+  por_acao:
+    definir_auto_termination: desligado
+    pausar_job: desligado
+    aplicar_tag: desligado
+    migrar_job_compute: desligado
+    ligar_photon: desligado
+    modo_performance_standard: desligado
+    ajustar_agendamento: desligado
+    auto_stop_warehouse: desligado
+    min_clusters_warehouse: desligado
+    quarentena_tabela: desligado
+    predictive_optimization: desligado
+
+aprovacao:
+  # Na conta do cliente, até o risco baixo passa por aprovação e por duas pessoas: quem age é o SP executor,
+  # que pode alterar objetos em que quem pediu não tem permissão.
+  aprovacao_obrigatoria_riscos: [baixo, medio, alto]
+  duas_pessoas_riscos: [baixo, medio, alto]
+  exigir_numero_mudanca: true   # A CONFIRMAR com a gestão de mudanças do cliente
+
+periodo_padrao_dias: 30
+
+checks_desligados: {}

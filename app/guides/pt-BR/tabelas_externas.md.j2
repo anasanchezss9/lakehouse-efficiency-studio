@@ -1,0 +1,52 @@
+{% extends "_base.md.j2" %}
+{% block mudar %}
+- **Mudança:** converter as tabelas externas Delta do schema `{{ x.schema or f.objeto_nome }}` para **managed** com `ALTER TABLE … SET MANAGED` e, depois, ligar a **otimização preditiva** no schema.
+- **Evidência:** {{ ev.tabelas }} tabela(s) externa(s) sem manutenção automática.
+- **Por que:** tabelas externas não recebem Predictive Optimization (compactação, VACUUM, estatísticas e liquid clustering automático).
+{% endblock %}
+{% block antes %}
+- **Requisitos:** DBR 17.3 LTS ou mais novo (ou serverless); ser dono da tabela ou ter `MANAGE`; só tabelas Delta.
+- **Pare antes** os jobs de `OPTIMIZE`/`VACUUM` agendados nessas tabelas.
+- **Streams:** quem lê ou escreve a tabela por streaming precisa ser **reiniciado** depois da conversão.
+- **Uma tabela por vez**, começando pelas menos críticas; a conversão copia os dados para o storage gerenciado.
+- **Reversão:** `ALTER TABLE … UNSET MANAGED` volta a tabela para externa dentro da janela documentada.
+{% endblock %}
+{% block como %}
+**Tabelas externas Delta do schema:**
+
+```sql
+SELECT table_catalog, table_schema, table_name, data_source_format
+FROM system.information_schema.tables
+WHERE table_catalog || '.' || table_schema = '{{ x.schema or f.objeto_nome }}' AND table_type = 'EXTERNAL'
+ORDER BY table_name
+```
+
+**Conversão (uma tabela):**
+
+```sql
+ALTER TABLE {{ x.schema or f.objeto_nome }}.<tabela> SET MANAGED
+```
+
+**Depois de converter todas:** ligue a otimização preditiva no schema (no app, ação "Predictive optimization no schema"):
+
+```sql
+ALTER SCHEMA {{ x.schema or f.objeto_nome }} ENABLE PREDICTIVE OPTIMIZATION
+```
+{% endblock %}
+{% block validar %}
+- A tabela deve aparecer como `MANAGED`:
+
+```sql
+SELECT table_name, table_type FROM system.information_schema.tables
+WHERE table_catalog || '.' || table_schema = '{{ x.schema or f.objeto_nome }}'
+```
+
+- Em alguns dias, operações de Predictive Optimization devem aparecer em `system.storage.predictive_optimization_operations_history`.
+{% endblock %}
+{% block desfazer %}
+- Dentro da janela documentada:
+
+```sql
+ALTER TABLE {{ x.schema or f.objeto_nome }}.<tabela> UNSET MANAGED
+```
+{% endblock %}

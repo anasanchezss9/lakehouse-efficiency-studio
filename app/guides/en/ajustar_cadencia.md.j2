@@ -1,0 +1,54 @@
+{% extends "_base.md.j2" %}
+{% set b = x.binding if x.binding is mapping else {} %}
+{% block mudar %}
+- **Proposed change:** refresh `{{ f.objeto_nome }}` at a **{{ ev.cadencia_sugerida[lang] if ev.cadencia_sugerida is mapping else ev.cadencia_sugerida }}** cadence (today: {{ ev.cadencia_atual[lang] if ev.cadencia_atual is mapping else ev.cadencia_atual }}).
+- **Why nobody is worse off:** the needed cadence is that of the most demanding consumer across every path below the producer: **{{ ev.cadencia_necessaria[lang] if ev.cadencia_necessaria is mapping else ev.cadencia_necessaria }}**, set by {{ b.get('subtipo', '—') }} `{{ b.get('nome', '—') }}` (reads every ~{{ ev.intervalo_leitura_p50 }} min at p50; p90 {{ ev.intervalo_leitura_p90 }} min).
+- **Path to the binding consumer:** {{ (x.caminho | join(' → ')) if x.caminho is iterable and x.caminho is not string else '—' }}.
+- **Runs per day:** {{ ev.execucoes_dia }} → {{ ev.execucoes_dia_sugeridas }}. The flow has {{ ev.tabelas_no_fluxo }} table(s) and {{ ev.consumidores_no_fluxo }} known consumer(s); {{ ev.ramos_sem_consumidor }} branch(es) without consumers do not limit the cadence.
+{% endblock %}
+{% block antes %}
+- **Check with the consumer owners:** the **Freshness** tab shows the whole flow (producer → tables → consumers) with the binding consumer highlighted. Confirm with whoever uses each final table that the new cadence works, including reads outside Unity Catalog (storage extracts, copies to other systems), which lineage does not see.
+- **Heuristic:** each consumer's need ≈ p50 of the interval between distinct reads (reads less than 3 min apart count as one). A consumer with few reads in the period counts as daily and lowers confidence.
+{% if x.janela_leitura is iterable and x.janela_leitura is not string and x.janela_leitura %}
+- **Usage hours:** the binding consumer reads between {{ x.janela_leitura[0] }}:00 and {{ x.janela_leitura[1] }}:00 ({{ cfg.fuso_horario }}). Schedule it to finish before the first access of the day.
+{% endif %}
+{% endblock %}
+{% block como %}
+**1. Scheduled job (cron):** in *Jobs & Pipelines → {{ f.objeto_nome }} → Schedules & Triggers*, change the interval; or through the API (the app does this in the automatic fix, with approval and rollback):
+
+```bash
+databricks jobs get {{ f.objeto_id }} > job.json      # keep it to undo
+databricks jobs update --json '{"job_id": {{ f.objeto_id }}, "new_settings": {"schedule": {"quartz_cron_expression": "0 0 * * * ?", "timezone_id": "{{ cfg.fuso_horario }}", "pause_status": "UNPAUSED"}}}'
+```
+
+Quartz cron for the standard cadences: 15 min `0 0/15 * * * ?` · 30 min `0 0/30 * * * ?` · 1 h `0 0 * * * ?` · 2 h `0 0 0/2 * * ?` · 6 h `0 0 0/6 * * ?` · daily `0 0 6 * * ?`. If the job lives in an Asset Bundle, change `schedule` in `databricks.yml` and deploy (the automatic fix stays locked).
+
+**2. Structured Streaming:** replace the continuous trigger with a scheduled run that processes the backlog, keeping the checkpoint:
+
+```python
+(df.writeStream
+   .trigger(availableNow=True)          # was .trigger(processingTime="1 minute") or no trigger
+   .option("checkpointLocation", "<same checkpoint>")
+   .toTable("<table>"))
+```
+
+Then schedule the job at the suggested cadence (non-continuous job). To keep a stream running but spaced out, `.trigger(processingTime="60 minutes")` reduces micro-batches, but the cluster stays up: the savings come from the scheduled `availableNow`.
+
+**3. Spark Declarative Pipelines:** in *Pipeline settings*, change *Pipeline mode* from **Continuous** to **Triggered** (`"continuous": false`) and create a job with a pipeline task scheduled at the suggested cadence.
+{% endblock %}
+{% block validar %}
+After a few days, check that writes follow the new cadence and consumers keep reading normally:
+
+```sql
+SELECT date(event_time) AS day, count(DISTINCT date_trunc('MINUTE', event_time)) AS writes
+FROM system.access.table_lineage
+WHERE coalesce(entity_metadata.job_info.job_id, entity_metadata.dlt_pipeline_info.dlt_pipeline_id) = '{{ f.objeto_id }}'
+  AND target_table_full_name IS NOT NULL AND event_date >= current_date() - 7
+GROUP BY ALL ORDER BY day
+```
+
+- On the next scan, the Freshness tab should show the producer as "ok" or "limited" at the new cadence.
+{% endblock %}
+{% block desfazer %}
+- Restore the previous `schedule` (kept in `job.json`) or use **Roll back** on the automatic change; for streaming, restore the previous trigger (the checkpoint stays valid); for the pipeline, switch back to *Continuous*.
+{% endblock %}

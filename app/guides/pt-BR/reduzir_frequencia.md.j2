@@ -1,0 +1,35 @@
+{% extends "_base.md.j2" %}
+{% block mudar %}
+- **Mudança proposta:** reduzir a frequência de atualização de `{{ f.objeto_nome }}` para a cadência de leitura (30 ou 60 min, ou `availableNow` agendado).
+- **Evidência:** {{ ev.escritas_dia }} escritas/dia e {{ ev.leituras_dia }} leituras/dia; produtor {{ ev.produtor }}.
+- **Custo do dado (estimativa):** atual {{ cfg.moeda }} {{ "{:,.0f}".format(ev.custo_mensal) }}/mês; a cada 30 min ~{{ cfg.moeda }} {{ "{:,.0f}".format(ev.custo_mensal_30min) }}; a cada 60 min ~{{ cfg.moeda }} {{ "{:,.0f}".format(ev.custo_mensal_60min) }}.
+{% endblock %}
+{% block antes %}
+- **Decisão de negócio:** a frequência é combinada com as áreas que leem a tabela. O app dá o número; a decisão é de vocês.
+- **Premissa da estimativa:** custo proporcional às execuções, com fator de partida de 1,3 e ~4 min de partida por execução. Meça num piloto.
+{% endblock %}
+{% block como %}
+**Streaming estruturado (notebook ou job):** troque o trigger contínuo por execução agendada que processa o acumulado:
+
+```python
+(df.writeStream
+   .trigger(availableNow=True)          # era .trigger(processingTime="5 minutes")
+   .option("checkpointLocation", "<mesmo checkpoint>")
+   .toTable("{{ f.objeto_id }}"))
+```
+
+E agende o job a cada 30 ou 60 min (`schedule.quartz_cron_expression: "0 0/30 * * * ?"`).
+
+**Spark Declarative Pipelines:** mude o pipeline de *continuous* para *triggered* e agende a atualização.
+{% endblock %}
+{% block validar %}
+```sql
+SELECT date(event_time) AS dia, count(DISTINCT event_id) AS escritas
+FROM system.access.table_lineage
+WHERE target_table_full_name = '{{ f.objeto_id }}' AND event_date >= current_date() - 7
+GROUP BY ALL ORDER BY dia
+```
+{% endblock %}
+{% block desfazer %}
+- Volte o trigger anterior; o checkpoint continua válido.
+{% endblock %}

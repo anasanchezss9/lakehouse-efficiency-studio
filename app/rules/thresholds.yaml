@@ -1,0 +1,215 @@
+# Limiares das regras. Valores padrão; o cliente ajusta na instalação.
+
+geral:
+  amostra_minima_dias: 7          # abaixo disso o achado sai com confiança baixa e sem valor
+
+C01:
+  pct_all_purpose_alerta: 40      # % do gasto do workspace em all-purpose
+
+C02:
+  horas_tarefa_minimas: 2         # horas de tarefa de job no cluster no período
+  execucoes_minimas: 5
+  dias_sem_job_migrado: 7         # sem tarefa de job no cluster há esse tanto: já saiu de produção (fica como resolvido)
+  concorrencia_continuo: 1.0      # horas de tarefa ÷ horas ligado acima disso: as tarefas se sobrepõem (caminho job contínuo)
+  partida_min: 6                  # partida de um job cluster por execução (sem pool), em minutos
+
+C03:
+  limite_dev_min: 30              # workspaces de dev, sandbox e exploração
+  limite_padrao_min: 60
+  regex_workspace_dev: '(?i)(dev|sandbox|explora|lab|poc)'
+  cpu_ociosa_pct: 3               # hora com CPU média abaixo disso conta como ociosa
+
+C07:
+  escritas_por_leitura_alerta: 50
+  leituras_dia_max: 4
+  fator_partida: 1.3              # custo extra de partida por execução ao reduzir a frequência
+
+C08:
+  janela_dias: 90
+  dias_com_escrita_minimos: 5
+
+C10:
+  pct_min: 5                      # % do gasto do workspace sem a tag para virar achado (fora o que não aceita tag)
+  pct_media: 20                   # a partir daqui a severidade é média
+  custo_minimo_recurso_usd: 50    # no período
+  max_recursos: 40
+
+C14:
+  execucoes_minimas: 5
+  pct_sucesso_nivel2: 50
+  falhas_consecutivas: 0          # regra alternativa ao 100% de falha: N falhas seguidas (0 desliga)
+  triggers_agendados: [CRON, PERIODIC, FILE_ARRIVAL, CONTINUOUS, TABLE]
+
+C16:
+  duracao_minima_min: 10          # duração média por execução para valer avaliar o Photon
+  execucoes_minimas: 3
+  # Cenários de redução de duração com Photon (sem medição, é premissa; o piloto mede o real).
+  reducao_tempo: [0.3, 0.5, 0.7]
+  reducao_tempo_referencia: 0.5   # cenário usado para ordenar os achados
+
+C04:
+  mem_p95_max: 70                 # memória p95 dos workers acima disso: a CPU baixa não é folga, sem achado
+  swap_max: 0                     # swap médio acima disso (%): sem achado
+  cpu_p95_max: 40
+  amostras_min: 100
+  alvo_p95: 60                    # rightsizing até a CPU p95 ficar perto disso
+  reducao_max: 0.5
+C05:
+  auto_stop_max: 10
+  economia_auto_stop: 0.1         # premissa: fração do custo gasta em espera ociosa antes do auto-stop
+  economia_serverless: 0.15       # premissa: classic -> serverless (sem partida e com escala por demanda)
+C06:
+  execucoes_min: 48               # execuções por dia (near real time)
+  execucoes_min_caro: 12          # média frequência: entra também se custar acima do mínimo
+  custo_minimo_usd: 300           # custo do job no período para a média frequência
+C09:
+  custo_minimo_usd: 100           # custo de Data Classification do catálogo no período
+  fracao_safra_alta: 0.3          # nomes com data ÷ nomes distintos criados: severidade alta
+  recriacoes_por_nome: 3          # criações ÷ nomes distintos: sinal de recriação
+  # O audit do Unity Catalog é a parte cara (dezenas de milhões de eventos por dia numa conta grande): só é lido onde há
+  # custo, com janelas curtas, limite por consulta e orçamento total. Medido numa conta grande (30/11, ~100 M eventos UC/dia):
+  # nomes de 456 catálogos em 2 dias, 24 s; criações de 414 workspaces em 30 dias, 101 s (a consulta única antiga, > 180 s).
+  lote_workspaces: 500            # workspaces com custo por consulta de criações (a varredura domina; lote menor só repete)
+  timeout_lote_s: 240             # tempo limite de cada consulta (cancelada no warehouse); roda em paralelo ao C25 (~4 min)
+  orcamento_s: 420                # tempo total do check; o que não couber sai só com o custo do billing (parcial)
+  dias_nomes_catalogo: 2          # janela do getCatalog que dá o nome de cada catalog_id (o catálogo classificado é lido todo dia)
+  dias_criacoes: 7                # janela das criações e exclusões (as razões safras ÷ nomes e criações ÷ nome não dependem dela)
+C12:
+  gb_minimo: 1
+  limite: 50                      # maiores schemas de cada tipo (as fontes cobrem o metastore inteiro)
+C15:
+  execucoes_minimas: 5
+C19:
+  pontos_minimos: 2
+  horas_30d: 600
+  gb_por_hora_padrao: 50          # premissa de throughput do reprocessamento sem crescimento medido
+  reducao_cenarios: [0.1, 0.2, 0.3]   # cenários de redução do custo do job com SDP, para o payback
+C21:
+  minimo_horas_ociosas: 24
+C22:
+  escritas_dia_min: 288
+  leituras_dia_max: 4
+C24:
+  gb_minimo: 10
+  razao_minima: 2
+  usd_gb_mes: 0.023               # premissa: object storage padrão
+  usd_gb_mes_por_cloud: {aws: 0.023, gcp: 0.020, azure: 0.0184}   # preço de lista do object storage padrão por cloud
+C32:
+  fracao_ligado_min: 0.8          # fração do período com o cluster ligado
+  streams_min: 2                  # notebooks de streaming no cluster
+  escritas_dia_min: 48            # escritas por dia (linhagem) que contam como stream
+  fracao_job_max: 0.2             # horas de tarefa de job ÷ horas ligado abaixo disso (acima é C02)
+C38:
+  custo_minimo_job_usd: 50        # job clusters só acima disso no período (evita milhares de efêmeros)
+C13:
+  comandos_min: 20                # comandos de notebook no cluster no período (audit verboso)
+  fracao_sql_min: 0.8             # tempo executado em SQL ÷ total: substituir o cluster
+  usuarios_so_sql_min: 3          # ou pelo menos tantos usuários só SQL: reduzir o cluster
+  folga_auto_stop: 0.2            # premissa: horas ativas de SQL × (1 + folga) até o auto-stop
+  dbu_h_warehouse: 12             # premissa: DBU/h do warehouse (Small = 12)
+  reducao_parcial: 0.5            # premissa central quando só parte dos usuários é só SQL
+C33:
+  horas_max_alerta: 8             # execução a partir disso é longa (jobs não contínuos)
+  fator_mediana: 3                # ou a partir de fator × a mediana do próprio job
+  execucoes_min: 5                # execuções mínimas para comparar com a mediana
+  workers_alerta: 16              # job cluster com tantos workers ou mais
+C34:
+  execucoes_min: 5
+  min_execucao_max: 15            # minutos de cluster por execução (partida pesa)
+  cpu_p50_max: 20                 # CPU p50 do job cluster
+  fracao_sem_tarefa_min: 0.3      # tempo pago sem tarefa ÷ tempo do cluster (piso: provisionamento não aparece)
+  perda_max: 0.3                  # faixa: até 30% mais caro no serverless
+  ganho_max: 0.4                  # faixa: até 40% mais barato; o ponto central sobe com os sinais (0 a 3)
+C61:
+  partida_job_cluster_min: 6      # partida de um job cluster sem pool; vale quando o ambiente não tem a partida medida
+  partida_amostras_min: 20        # job clusters com partida medida (1º nó − início da 1ª tarefa) para usar a medida
+  partida_pool_min: 0.5           # partida com pool de instâncias quentes
+  execucoes_dia_min: 24           # frequência alta: execuções por dia do job no all-purpose
+  execucoes_min: 20               # execuções no período
+  pool_instancias_ociosas: 1      # instâncias ociosas mínimas do pool (VM paga 24x7, sem DBU)
+  serverless_fator: [0.8, 1.0, 1.3]   # custo por hora de tarefa no serverless ÷ job compute classic (DBU + VM): faixa e centro
+C36:
+  projecao_alerta: 0.9            # projeção do mês ÷ orçamento: alerta
+  consumo_critico: 1.0            # gasto do mês ÷ orçamento: crítico
+  fracao_sem_policy_min: 0.1      # serverless sem budget policy ÷ serverless da área: governança
+C35:
+  escritas_dia_min: 48            # escritas por dia na camada de entrada (padroes.regex_camada_ingestao)
+  dbu_por_gb: 0.143               # Zerobus Ingest: DBU de Jobs Serverless por GB ingerido
+  kafka_usd_mes: 0                # custo mensal do Kafka (rateado pelas tabelas por GB/dia); 0 até informar
+  debezium_usd_mes: 0             # custo mensal do Debezium (continua no Zerobus); 0 até informar
+  gateway_dbu_h: 1                # Lakeflow Connect: DBU/h do gateway classic 24/7 (premissa)
+  gateway_vm_usd_h: 0.4           # VM do gateway por hora (premissa)
+  lfc_dbu_por_gb: 0.1             # pipeline serverless do Lakeflow Connect por GB (premissa)
+  gateways: 0                     # pipelines (e gateways) do Lakeflow Connect; 0 = calcula pela recomendação de tabelas por pipeline
+  tabelas_por_pipeline: 250       # recomendação da Databricks (não é limite); cada instância de banco pede pelo menos um
+C39:
+  frac_dominante: 0.6             # fração do gasto que define BI, IA/Apps ou lote
+  frac_agendado_min: 0.8          # execuções de job agendadas ÷ total para o lote contar como produção
+  frac_interativo_min: 0.5        # gasto interativo (all-purpose, notebooks) a partir do qual é dev ou sandbox
+  usuarios_sandbox_min: 5         # pessoas com gasto próprio: a partir disso, interativo é sandbox (exploração)
+  frac_agendado_misto: 0.2        # interativo com pelo menos esta fração de execuções agendadas: misto até o admin confirmar
+  # Ajuste de severidade por propósito (níveis: baixa < media < alta; info não muda). Desligar em dev e
+  # sandbox é óbvio; falha, guard-rail e produção em all-purpose pesam mais em produção.
+  ajuste_severidade:
+    producao: {C14: 1, C33: 1, C02: 1, C42: 1}
+    desenvolvimento: {C03: 1, C40: 1, C18: 1, C43: 1}
+    sandbox: {C03: 1, C40: 1, C18: 1, C43: 1, C13: 1}
+    bi: {C05: 1, C44: 1}
+    ia_apps: {C18: 1, C40: 1}
+C41:
+  custo_minimo_usd: 50            # custo serverless em performance optimized no período
+  economia_standard: [0.1, 0.25, 0.4]   # faixa de economia do modo standard (premissa; a documentação não dá número)
+  referencia: 0.25                # ponto central usado na cascata e na matriz
+  tag_sla: sla                    # tag da instalação que marca job com prazo de partida (trava do automático)
+C42:
+  janela: 7                       # dias recentes comparados com a base
+  dias_base_min: 14               # dias de base para um produto não ser "novo"
+  periodo_dias: 35                # período mínimo do check (janela + base), mesmo que a análise use menos
+  custo_dia_min_usd: 100          # custo diário mínimo do workspace × produto para alertar
+  fator: 2                        # custo do dia >= fator × média da base
+  desvios_min: 3                  # e custo do dia − média >= desvios × desvio-padrão
+  alerta_alta_usd: 1000           # custo acima da base (USD) a partir do qual a severidade é alta
+C18:
+  custo_minimo_usd: 50            # custo do endpoint de capacidade reservada no período
+  requisicoes_max: 0              # requisições no período até as quais o endpoint está "sem demanda"
+C40:
+  frac_horas: 0.95                # cobrança em pelo menos esta fração das horas do período = sempre ligado
+  custo_minimo_usd: 100           # custo do recurso no período
+  # Fração ociosa assumida quando não há medida de demanda, pelo propósito do workspace (C39). Só dev e
+  # sandbox têm premissa (desligar fora do uso é óbvio); nos demais o achado fica informativo até medir.
+  premissa_ociosa: {producao: 0, desenvolvimento: 0.5, sandbox: 0.5, bi: 0, ia_apps: 0, misto: 0, desconhecido: 0}
+C43:
+  custo_minimo_usd: 50            # custo de DBU do cluster ou job no período
+  desconto_vm_spot: 0.6           # premissa conservadora: desconto da VM spot/preemptible sobre on-demand
+  fracao_vm_workers: 0.85         # parte da VM medida (cloud_infra_cost) que é dos workers
+  perda_preempcao: 0.1            # premissa: tempo refeito por preempção e fallback para on-demand
+C44:
+  consultas_min: 100              # consultas do warehouse no período
+  custo_minimo_usd: 50            # custo do warehouse no período
+  frac_fila_alerta: 0.05          # fração de consultas com mais de 1 s de fila: subdimensionado
+  frac_spill_alerta: 0.02         # fração de consultas com spill em disco: subdimensionado
+  p95_curta_s: 10                 # p95 de duração até isso, sem fila nem spill, num Medium+: superdimensionado
+  economia_degrau: 0.5            # um degrau abaixo divide o DBU/h por 2 (teto da faixa)
+  premissa_conservadora: 0.3      # ponto central (a duração pode subir no tamanho menor)
+C45:
+  sessao_min: 3                   # eventos do mesmo consumidor na mesma tabela a menos disso (min) contam como 1 leitura
+  leituras_min: 5                 # leituras distintas no período para o intervalo valer; abaixo, consumidor esporádico
+  necessidade_esporadica_min: 1440   # necessidade assumida do consumidor esporádico (diária)
+  fator_necessidade: 1.0          # necessidade = p50 do intervalo entre leituras × fator (abaixo de 1 é mais conservador)
+  folga_atual: 1.2                # a sugestão precisa ser mais lenta que a cadência atual × folga (jitter do agendamento)
+  cadencias_min: [5, 15, 30, 60, 120, 360, 1440]   # cadências-padrão sugeridas (minutos)
+  profundidade_max: 8             # saltos produtor -> tabela -> leitor na propagação; além disso, o leitor conta como final
+  nos_max: 160                    # nós no diagrama de um fluxo (a propagação usa o grafo inteiro)
+  max_arestas: 20000              # arestas lidas da linhagem; no limite, todos os achados saem com confiança baixa
+  custo_minimo_usd: 20            # custo do produtor no período para virar achado
+  minutos_execucao_continuo: 10   # premissa: duração de cada execução triggered/availableNow (com partida) ao sair do contínuo
+  dias_minimos: 7                 # dias com leitura do consumidor limitante; abaixo, confiança baixa
+  dias_sem_execucao_parado: 7     # produtor sem escrita nem execução há esses dias (da atividade mais recente): parado, fora dos achados
+C25:
+  mb_por_arquivo_max: 32          # arquivo médio abaixo disso: fragmentado
+  gb_min_particionar: 1           # tabela abaixo disso não precisa de partição
+  limite: 100                     # tabelas mais lidas (o information_schema cobre o metastore inteiro)
+C46:
+  janela_dias: 90                 # sem escrita, leitura nem alteração nesse tempo: tabela parada
+  gb_minimo: 1                    # tabelas gerenciadas menores que isso ficam de fora (as externas sem tamanho entram)
+  max_tabelas: 300                # achados guardados (as maiores primeiro); o total aparece na evidência

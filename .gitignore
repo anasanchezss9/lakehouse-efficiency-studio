@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+.databricks/
+frontend/node_modules
+app/les_config.yaml
+demo/estado_demo.json
+install/relatorio-permissoes-*.md
+.DS_Store
+demo/estado_videos.json
+docs/demos/_gravacao/out/
+docs/demos/_gravacao/node_modules

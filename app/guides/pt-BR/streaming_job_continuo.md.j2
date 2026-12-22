@@ -1,0 +1,45 @@
+{% extends "_base.md.j2" %}
+{% block mudar %}
+- **Mudança:** tirar os streams do cluster all-purpose `{{ f.objeto_nome }}` e rodá-los num **job contínuo** com **uma tarefa por stream**, todas num **job cluster compartilhado** com a mesma especificação do cluster atual.
+- **Evidência:** {{ ev.notebooks_streaming }} notebooks de streaming, {{ ev.horas_ligado }} h ligado ({{ ev.fracao_ligado }}% do período) e {{ ev.horas_job }} h de tarefa de job.
+- **Por que o custo cai:** o DBU de job compute custa bem menos que o de all-purpose no mesmo plano; o hardware (e a VM) continua igual, então o tempo de processamento não muda.
+- **O que se mantém:** o agrupamento por criticidade vira **um job por grupo** (o isolamento que vocês criaram continua) e cada tabela pode ser pausada sozinha.
+{% endblock %}
+{% block antes %}
+- **Janela de mudança:** cada stream para no notebook e sobe na tarefa do job. Use **o mesmo `checkpointLocation`** para continuar do ponto em que parou.
+- **Bibliotecas e configurações** do all-purpose (Spark conf, init scripts, variáveis) precisam ir para o `new_cluster` do job.
+- **Um job por grupo de criticidade:** se o cluster atual já separa streams críticos dos demais, crie um job para cada grupo.
+- **Tamanho:** comece com a mesma especificação. Com 1 a 3 partições por tópico Kafka, cada stream usa no máximo 1 a 3 cores; compare os {{ ev.vcpus_cluster }} vCPUs do cluster com a soma das partições dos tópicos (sinal de rightsizing, ver C04).
+{% endblock %}
+{% block como %}
+**Definição sugerida do job** (Jobs API 2.2 ou bundle; troque os caminhos dos notebooks):
+
+```json
+{{ x.job_json }}
+```
+
+**Pausar uma tabela sem parar as outras:** marque a tarefa como desabilitada e reaplique a definição (`jobs/reset`, bundle ou interface). A tarefa desabilitada é pulada; as demais seguem.
+
+```json
+{"task_key": "stream_2", "disabled": true, "notebook_task": {"notebook_path": "..."}, "job_cluster_key": "streams"}
+```
+
+**Reinício automático:** job contínuo reinicia a execução quando uma tarefa falha, com espera progressiva; não use `max_retries` por tarefa.
+
+**Pela interface:** Jobs & Pipelines → *Create job* → uma tarefa de notebook por stream → *Compute*: **New job cluster** (o mesmo tipo de nó e número de workers) compartilhado pelas tarefas → *Schedules & Triggers*: **Continuous**.
+{% endblock %}
+{% block validar %}
+- O cluster all-purpose deve parar de consumir e o job contínuo deve aparecer em job compute:
+
+```sql
+SELECT usage_date, sku_name, sum(usage_quantity) AS dbu
+FROM system.billing.usage
+WHERE usage_metadata.cluster_id = '{{ f.objeto_id }}' AND usage_date >= current_date() - 7
+GROUP BY ALL ORDER BY usage_date
+```
+
+- Confira a latência de cada stream (painel *Streaming* da execução ou `StreamingQueryListener`) antes de desligar o cluster.
+{% endblock %}
+{% block desfazer %}
+- Pare o job contínuo (*Pause*) e volte a iniciar os streams nos notebooks do cluster `{{ f.objeto_nome }}` com os mesmos checkpoints.
+{% endblock %}

@@ -1,0 +1,47 @@
+{% extends "_base.md.j2" %}
+{% block mudar %}
+- **Mudança:** tirar os jobs de produção do cluster all-purpose `{{ f.objeto_nome }}` e rodá-los em **job compute** (cluster do job, compartilhado entre as tarefas) ou **serverless**.
+- **Evidência:** {{ ev.jobs_distintos }} job(s), {{ ev.execucoes_jobs }} execuções e {{ ev.horas_tarefa }} h de tarefa no período; {{ ev.fracao_atribuida }}% das horas ligadas do cluster.
+{% if x.exemplos_jobs %}
+- **Jobs:** {{ x.exemplos_jobs | join(", ") }}
+{% endif %}
+{% endblock %}
+{% block antes %}
+- **Teste em homologação** um job por vez; compare duração e custo de duas ou três execuções.
+- **Bibliotecas e init scripts** do all-purpose precisam ir para o job cluster (ou para o ambiente do serverless).
+- **Cluster compartilhado entre tarefas:** use `job_clusters` + `job_cluster_key` para não subir um cluster por tarefa.
+{% endblock %}
+{% block como %}
+**No código (bundle), para cada job:**
+
+```yaml
+resources:
+  jobs:
+    meu_job:
+      job_clusters:
+        - job_cluster_key: principal
+          new_cluster:
+            spark_version: 16.4.x-scala2.12
+            node_type_id: <tipo atual do cluster>
+            autoscale: {min_workers: 1, max_workers: <máximo atual>}
+      tasks:
+        - task_key: tarefa_1
+          job_cluster_key: principal    # era existing_cluster_id: {{ f.objeto_id }}
+```
+
+**Serverless:** remova `existing_cluster_id` e `job_cluster_key` das tarefas de notebook/Python (a tarefa passa a usar serverless) e defina o `environment` com as dependências.
+
+**Pela interface:** Jobs & Pipelines → job → tarefa → *Compute* → trocar o cluster existente por um **New job cluster** ou **Serverless**.
+{% endblock %}
+{% block validar %}
+- As execuções seguintes devem aparecer com `compute_ids` de job compute ou serverless, e não mais `{{ f.objeto_id }}`:
+
+```sql
+SELECT job_id, run_id, compute_ids, period_start_time
+FROM system.lakeflow.job_task_run_timeline
+WHERE array_contains(compute_ids, '{{ f.objeto_id }}') AND period_start_time >= current_date() - 2
+```
+{% endblock %}
+{% block desfazer %}
+- Volte `existing_cluster_id: {{ f.objeto_id }}` na tarefa e reimplante o bundle (ou ajuste na interface).
+{% endblock %}

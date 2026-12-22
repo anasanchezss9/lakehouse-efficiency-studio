@@ -1,0 +1,42 @@
+{% extends "_base.md.j2" %}
+{% block mudar %}
+- **Change:** these runs come from **{{ orq }}** (`SUBMIT_RUN`) and run on the already-running all-purpose cluster `{{ f.objeto_nome }}`. The fix belongs in the DAG code, not in Databricks.
+- **Evidence:** {{ ev.execucoes_externas }} runs from {{ ev.dags_externos }} DAG(s) in the period.
+{% if x.exemplos_dags %}
+- **DAGs / normalized run_name:** {{ x.exemplos_dags | join(", ") }}
+{% endif %}
+{% endblock %}
+{% block antes %}
+- **Owner:** the team that maintains the {{ orq }} DAGs. The app does not change the orchestrator.
+- **Two options:** (a) the {{ orq }} operator creates a **job cluster** per run; (b) better: create the job in Databricks (Lakeflow Jobs, via bundle) and have the DAG only trigger it with `run_now`.
+{% endblock %}
+{% block como %}
+**Option (b), in the DAG (Airflow example):**
+
+```python
+# before: DatabricksSubmitRunOperator(existing_cluster_id="{{ f.objeto_id }}", notebook_task={...})
+from airflow.providers.databricks.operators.databricks import DatabricksRunNowOperator
+
+load = DatabricksRunNowOperator(
+    task_id="load",
+    databricks_conn_id="databricks_default",
+    job_id="<id of the job created by the bundle>",   # job on job compute or serverless
+)
+```
+
+**Option (a), keeping submit:** replace `existing_cluster_id` with `new_cluster` (or `job_cluster_key` + `job_clusters`) in the operator payload.
+{% endblock %}
+{% block validar %}
+- `SUBMIT_RUN` runs stop using the cluster:
+
+```sql
+SELECT r.run_name, t.compute_ids, r.period_start_time
+FROM system.lakeflow.job_run_timeline r
+JOIN system.lakeflow.job_task_run_timeline t ON t.workspace_id = r.workspace_id AND t.job_run_id = r.run_id
+WHERE r.run_type = 'SUBMIT_RUN' AND array_contains(t.compute_ids, '{{ f.objeto_id }}')
+  AND r.period_start_time >= current_date() - 2
+```
+{% endblock %}
+{% block desfazer %}
+- Revert the DAG commit in the {{ orq }} repository.
+{% endblock %}

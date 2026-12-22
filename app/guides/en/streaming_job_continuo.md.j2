@@ -1,0 +1,45 @@
+{% extends "_base.md.j2" %}
+{% block mudar %}
+- **Change:** move the streams off all-purpose cluster `{{ f.objeto_nome }}` into a **continuous job** with **one task per stream**, all on a **shared job cluster** with the same spec as the current cluster.
+- **Evidence:** {{ ev.notebooks_streaming }} streaming notebooks, {{ ev.horas_ligado }} h up ({{ ev.fracao_ligado }}% of the period) and {{ ev.horas_job }} h of job tasks.
+- **Why cost drops:** the job compute DBU costs far less than all-purpose on the same plan; the hardware (and the VM) stays the same, so processing time does not change.
+- **What stays:** the criticality grouping becomes **one job per group** (the isolation you built remains) and each table can be paused on its own.
+{% endblock %}
+{% block antes %}
+- **Change window:** each stream stops in the notebook and starts in the job task. Use **the same `checkpointLocation`** to resume where it stopped.
+- **Libraries and settings** of the all-purpose cluster (Spark conf, init scripts, variables) must move to the job's `new_cluster`.
+- **One job per criticality group:** if the current cluster already separates critical streams from the rest, create one job per group.
+- **Size:** start with the same spec. With 1 to 3 partitions per Kafka topic, each stream uses at most 1 to 3 cores; compare the cluster's {{ ev.vcpus_cluster }} vCPUs with the sum of the topics' partitions (a rightsizing signal, see C04).
+{% endblock %}
+{% block como %}
+**Suggested job definition** (Jobs API 2.2 or bundle; replace the notebook paths):
+
+```json
+{{ x.job_json }}
+```
+
+**Pause one table without stopping the others:** mark the task as disabled and re-apply the definition (`jobs/reset`, bundle or UI). The disabled task is skipped; the rest keep running.
+
+```json
+{"task_key": "stream_2", "disabled": true, "notebook_task": {"notebook_path": "..."}, "job_cluster_key": "streams"}
+```
+
+**Automatic restart:** a continuous job restarts the run when a task fails, with progressive backoff; do not use per-task `max_retries`.
+
+**In the UI:** Jobs & Pipelines → *Create job* → one notebook task per stream → *Compute*: **New job cluster** (same node type and worker count) shared by the tasks → *Schedules & Triggers*: **Continuous**.
+{% endblock %}
+{% block validar %}
+- The all-purpose cluster should stop consuming and the continuous job should show up on job compute:
+
+```sql
+SELECT usage_date, sku_name, sum(usage_quantity) AS dbu
+FROM system.billing.usage
+WHERE usage_metadata.cluster_id = '{{ f.objeto_id }}' AND usage_date >= current_date() - 7
+GROUP BY ALL ORDER BY usage_date
+```
+
+- Check each stream's latency (the run's *Streaming* panel or a `StreamingQueryListener`) before shutting the cluster down.
+{% endblock %}
+{% block desfazer %}
+- Pause the continuous job and start the streams again in the notebooks of cluster `{{ f.objeto_nome }}` with the same checkpoints.
+{% endblock %}

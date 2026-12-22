@@ -1,0 +1,39 @@
+{% extends "_base.md.j2" %}
+{% block mudar %}
+- **Nada muda sozinho:** é um alerta de gasto fora do padrão em `{{ f.objeto_nome }}` no workspace **{{ f.workspace_nome }}**. O custo acima da base ({{ cfg.moeda }} {{ ev.custo_acima_base }}) é custo em risco, não economia.
+- **Evidência:** pico de {{ cfg.moeda }} {{ ev.custo_dia_pico }}/dia contra {{ cfg.moeda }} {{ ev.media_base_dia }}/dia na base ({{ ev.razao_media }}×, {{ ev.desvios_padrao }} desvios-padrão), em {{ ev.dias_com_pico }} dia(s): {{ x.datas | join(", ") }}.
+{% endblock %}
+{% block antes %}
+- **Donos:** fale com os donos dos recursos que mais cresceram antes de mudar qualquer coisa; um reprocessamento planejado ou uma carga nova explicam o pico.
+- **Permissão necessária:** leitura em `system.billing.usage` (ou nas views de fontes do app).
+{% endblock %}
+{% block como %}
+**1. Veja quem cresceu:**
+{% for r in ([] if x.recursos is string else x.recursos) %}
+- `{{ r.recurso_nome or r.recurso_id }}` (`{{ r.recurso_id }}`): +{{ cfg.moeda }} {{ r.crescimento }} nos dias do pico
+{% else %}
+- O billing não atribui esse produto a um recurso: abra o detalhe por SKU abaixo.
+{% endfor %}
+
+**2. Detalhe por dia, SKU e recurso:**
+
+```sql
+SELECT usage_date, sku_name,
+       coalesce(usage_metadata.job_id, usage_metadata.cluster_id, usage_metadata.warehouse_id, usage_metadata.endpoint_id) AS recurso,
+       round(sum(usage_quantity), 1) AS dbu
+FROM system.billing.usage
+WHERE workspace_id = '{{ f.workspace_id }}' AND billing_origin_product = '{{ x.produto }}'
+  AND usage_date >= current_date() - 35
+GROUP BY ALL ORDER BY usage_date DESC, dbu DESC
+```
+
+**3. Decida:** se o aumento não era esperado, corrija na origem (job em loop, cluster que não desligou, consulta repetida). Se era, registre o motivo e ajuste o orçamento da área (C36).
+
+**4. Para não depender do scan:** crie um alerta SQL agendado sobre a mesma consulta (Databricks SQL → Alerts) com aviso ao dono, ou um budget com notificação na conta.
+{% endblock %}
+{% block validar %}
+- O custo diário do produto volta para perto da média da base nos próximos dias.
+{% endblock %}
+{% block desfazer %}
+- Não há mudança a desfazer: o alerta é só leitura.
+{% endblock %}

@@ -1,0 +1,42 @@
+{% extends "_base.md.j2" %}
+{% block mudar %}
+{% set sp = x.spot if x.spot is mapping else {"campo": "aws_attributes", "first_on_demand": 1, "validado": true} %}
+- **Field:** workers from `{{ ev.availability_atual }}` to **`{{ ev.availability_proposta }}`** (spot/preemptible with automatic fallback to on-demand), on-demand driver. Node type, size and runtime stay the same.
+- **Evidence:** {{ ev.clusters }} cluster(s), up to {{ ev.workers_max }} `{{ ev.tipo_no }}` workers; worker VM of {{ cfg.moeda }} {{ ev.custo_vm_workers_mensal }}/month ({{ ev.fonte_vm }}).
+- **Assumptions:** {{ ev.desconto_spot }}% VM discount and {{ ev.perda_preempcao }}% preemption loss. It is a cloud cost, not DBU: it shows on the cloud invoice.
+{% if not sp.validado %}
+- **GCP:** the `PREEMPTIBLE_WITH_FALLBACK_GCP` values (and the legacy `use_preemptible_executors`) have not been exercised on a real account yet: validate in the pilot with a batch job before rolling out.
+{% endif %}
+{% endblock %}
+{% block antes %}
+- **Where not to use it:** continuous streaming, tight-deadline jobs and clusters with state on local disk; preemption restarts tasks.
+- **Driver:** stays on-demand (`first_on_demand = 1` on AWS and Azure); only workers move to spot/preemptible.
+- **As code:** if the cluster or job comes from an Asset Bundle or Terraform, change it in the repository.
+- **Required permission:** "Can manage" (CAN_MANAGE) on the cluster or job.
+{% endblock %}
+{% block como %}
+{% set sp = x.spot if x.spot is mapping else {"campo": "aws_attributes", "first_on_demand": 1, "validado": true} %}
+**In the UI:** Compute → `{{ f.objeto_nome }}` → **Edit** → *Advanced* → *Instances* → **Spot / preemptible with fallback** (on-demand driver).
+
+**With the CLI (all-purpose cluster):**
+
+```bash
+databricks clusters get {{ f.objeto_id }} > cluster-before.json
+databricks api post /api/2.1/clusters/update --json '{"cluster_id": "{{ f.objeto_id }}", "update_mask": "{{ sp.campo }}", "cluster": {"{{ sp.campo }}": {"availability": "{{ ev.availability_proposta }}"{% if sp.get("first_on_demand") %}, "first_on_demand": {{ sp.get("first_on_demand") }}{% endif %}}}}'
+```
+
+**Job cluster (in the bundle or the job JSON):** in `job_clusters[].new_cluster`, set `{{ sp.campo }}.availability: {{ ev.availability_proposta }}` and deploy through the pipeline.
+
+**Preemptions after the change (cluster events):**
+
+```bash
+databricks clusters events {{ f.objeto_id }} --json '{"event_types": ["NODES_LOST"], "limit": 50}'
+```
+{% endblock %}
+{% block validar %}
+- Run duration stays similar (occasional preemptions redo tasks) and the cloud invoice shows worker VMs at spot/preemptible prices.
+{% endblock %}
+{% block desfazer %}
+{% set sp = x.spot if x.spot is mapping else {"campo": "aws_attributes", "first_on_demand": 1, "validado": true} %}
+- Set `{{ sp.campo }}.availability` back to `{{ ev.availability_atual }}` (the previous state is in `cluster-before.json` or in the repository).
+{% endblock %}

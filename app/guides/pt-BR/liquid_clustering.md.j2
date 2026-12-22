@@ -1,0 +1,43 @@
+{% extends "_base.md.j2" %}
+{% set cols = x.colunas_particao if x.colunas_particao is iterable and x.colunas_particao is not string and x.colunas_particao else ["<coluna>"] %}
+{% block mudar %}
+- **Mudança:** trocar o particionamento da tabela `{{ f.objeto_nome }}` por **Liquid Clustering**.
+- **Evidência:** particionada por {{ ev.colunas_particao }}; {{ ev.gb_ativos }} GB em {{ ev.arquivos_ativos }} arquivos ({{ ev.mb_por_arquivo }} MB por arquivo); {{ ev.leituras_periodo }} leituras no período.
+- **Por que:** partições pequenas geram arquivos pequenos e leitura lenta; o Liquid Clustering organiza os dados sem partição física e se ajusta ao padrão de consulta.
+{% endblock %}
+{% block antes %}
+- **Custo único:** o `OPTIMIZE FULL` reescreve a tabela inteira uma vez; rode fora do horário de pico.
+- **Leitores e escritores:** consultas que filtram pela coluna de partição continuam funcionando; jobs que escrevem com `partitionBy` ou `replaceWhere` por partição precisam de ajuste.
+- **Comece pelas mais lidas** (o achado já vem ordenado assim) e por uma tabela de cada vez.
+{% endblock %}
+{% block como %}
+**Managed com Predictive Optimization:** deixe o Databricks escolher as chaves:
+
+```sql
+ALTER TABLE {{ f.objeto_id }} CLUSTER BY AUTO
+```
+
+**Ou nas mesmas colunas da partição atual:**
+
+```sql
+ALTER TABLE {{ f.objeto_id }} CLUSTER BY ({{ cols | join(", ") }})
+```
+
+Tabelas particionadas podem exigir recriar a tabela com `CLUSTER BY` (CTAS ou `CREATE OR REPLACE TABLE … CLUSTER BY … AS SELECT`) se o `ALTER` não for aceito; confira na documentação de Liquid Clustering.
+
+**Reescrever os dados existentes:**
+
+```sql
+OPTIMIZE {{ f.objeto_id }} FULL
+```
+{% endblock %}
+{% block validar %}
+- O detalhe da tabela deve mostrar as colunas de clustering e menos arquivos:
+
+```sql
+DESCRIBE DETAIL {{ f.objeto_id }}
+```
+{% endblock %}
+{% block desfazer %}
+- `ALTER TABLE {{ f.objeto_id }} CLUSTER BY NONE` desliga o clustering; para voltar a particionar é preciso recriar a tabela com `PARTITIONED BY`.
+{% endblock %}

@@ -1,0 +1,40 @@
+{% extends "_base.md.j2" %}
+{% block mudar %}
+- **What it is:** the cost baseline of streaming ingestion into table `{{ f.objeto_nome }}` to compare three paths in a POC: the current one (producer + Kafka + Debezium), **Zerobus Ingest** (Debezium writes straight into the table, no Kafka) and **Lakeflow Connect** (database CDC with a gateway in {{ org }}'s network).
+- **Evidence:** {{ ev.escritas_dia }} writes/day; {{ ev.gb_dia }} GB/day; producer {{ ev.produtor }}.
+- **Columns (per month):** current {{ cfg.moeda }} {{ ev.custo_atual_mensal }} · Zerobus {{ cfg.moeda }} {{ ev.zerobus_mensal }} · Lakeflow Connect {{ cfg.moeda }} {{ ev.lakeflow_connect_mensal }}. There is no single "savings": Kafka, Debezium, network and gateway costs come from the `limiares.C35.*` parameters.
+{% endblock %}
+{% block antes %}
+- **Enter the external costs** (Kafka, Debezium) in `limiares.C35.kafka_usd_mes` and `debezium_usd_mes` for the comparison to add up.
+- **Zerobus** keeps Debezium and removes Kafka; it is billed as Jobs Serverless DBU per GB ingested.
+- **Lakeflow Connect for databases** removes Kafka and Debezium, but runs a classic gateway 24/7 in the database network and needs Change Tracking or CDC on the database (with the utility objects and the ingestion user's permissions).
+- **GB/day** only exists for managed tables with size history; external tables have no simulation.
+{% endblock %}
+{% block como %}
+**Zerobus POC (one table):** configure Debezium Server with the Zerobus sink pointing at a new table, run it in parallel with the current flow for a few days and compare billing:
+
+```sql
+SELECT usage_date, billing_origin_product, round(sum(usage_quantity), 2) AS dbu
+FROM system.billing.usage
+WHERE billing_origin_product IN ('LAKEFLOW_CONNECT', 'JOBS') AND usage_date >= current_date() - 7
+GROUP BY ALL ORDER BY usage_date
+```
+
+**Lakeflow Connect POC (CDC already on in the database):** create the connection, the gateway and the ingestion pipeline for the same tables; measure the gateway (classic, 24/7) and the pipeline (serverless) separately.
+
+**Writes and table size:**
+
+```sql
+SELECT snapshot_date, round(active_bytes / 1e9, 1) AS gb
+FROM system.storage.table_metrics_history
+WHERE catalog_name || '.' || schema_name || '.' || table_name = '{{ f.objeto_id }}'
+  AND snapshot_date >= current_date() - 30
+ORDER BY snapshot_date
+```
+{% endblock %}
+{% block validar %}
+- Compare the three columns with the cost measured in the POC (Databricks billing + Kafka and Debezium invoices) before deciding.
+{% endblock %}
+{% block desfazer %}
+- The POC runs in parallel: just stop the new sink; the current flow does not change.
+{% endblock %}

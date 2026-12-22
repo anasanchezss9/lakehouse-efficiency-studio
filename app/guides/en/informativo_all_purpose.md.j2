@@ -1,0 +1,23 @@
+{% extends "_base.md.j2" %}
+{% block mudar %}
+- **Informational finding:** {{ ev.pct_all_purpose }}% of the workspace's spend is on all-purpose.
+{% endblock %}
+{% block antes %}
+- Separate exploration (stays on all-purpose, with auto-termination) from production (moves to job compute or serverless).
+{% endblock %}
+{% block como %}
+1. See this workspace's **C02** (production on all-purpose) and **C03** (auto-termination) findings.
+2. For SQL exploration, prefer a serverless SQL Warehouse.
+3. For production, follow each cluster's C02 guide.
+{% endblock %}
+{% block validar %}
+```sql
+SELECT sku_name, round(sum(usage_quantity), 0) AS dbus
+FROM system.billing.usage
+WHERE usage_date >= current_date() - 30 AND workspace_id = '{{ f.workspace_id }}'
+GROUP BY ALL ORDER BY dbus DESC
+```
+{% endblock %}
+{% block desfazer %}
+- Not applicable: this guide changes no configuration.
+{% endblock %}

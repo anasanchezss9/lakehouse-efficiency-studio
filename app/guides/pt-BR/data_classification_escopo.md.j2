@@ -1,0 +1,52 @@
+{% extends "_base.md.j2" %}
+{% block mudar %}
+- **Mudança:** tirar do escopo da Data Classification os schemas do catálogo `{{ x.catalogo or f.objeto_nome }}` que não guardam dado curado (exploração, sandbox, tabelas com data no nome) e trocar as "safras" por uma tabela com coluna de data.
+- **Evidência:** {{ ev.criacoes }} tabelas criadas no período, {{ ev.nomes_distintos }} nomes distintos, {{ ev.nomes_safra }} com data no nome ({{ ev.fracao_safra }}%), {{ ev.exclusoes }} exclusões.
+{% if x.schemas_safra %}
+- **Schemas com safras:** {{ x.schemas_safra | join(", ") }}
+{% endif %}
+- **Por que não basta trocar `DROP` + `CREATE` por `CREATE OR REPLACE`:** recriar a tabela com o mesmo nome e as mesmas colunas normalmente reaproveita o resultado da classificação. O custo vem de **nomes novos** (cada safra é uma tabela nova) e de **colunas que mudam**.
+{% endblock %}
+{% block antes %}
+- **Confirme com o dono do catálogo e com a governança** que os schemas a excluir não têm dado sensível que precise de classificação (a exclusão também tira esses schemas das sugestões de mascaramento).
+- **Liste os schemas** do catálogo e quanto cada um cria de tabelas (consulta abaixo, no audit).
+{% endblock %}
+{% block como %}
+**Pela interface:** Catalog Explorer → catálogo `{{ x.catalogo or f.objeto_nome }}` → aba **Data Classification** → *Scope* → excluir os schemas de exploração e de safras.
+
+**Pela API** (confira o formato do corpo na referência da Data Classification API da sua conta):
+
+```bash
+curl -X PATCH "{{ host }}/api/data-classification/v1/catalogs/{{ x.catalogo or '<catalogo>' }}/config?update_mask=excluded_schemas" \
+  -H "Authorization: Bearer $DATABRICKS_TOKEN" \
+  -d '{"excluded_schemas": ["<schema_de_exploracao>", "<schema_de_safras>"]}'
+```
+
+**Tabelas criadas por schema no período** (eventos do Unity Catalog chegam com `workspace_id = '0'`):
+
+```sql
+SELECT request_params['schema_name'] AS schema_name, count(*) AS criacoes,
+       count(DISTINCT request_params['name']) AS nomes_distintos
+FROM system.access.audit
+WHERE service_name = 'unityCatalog' AND action_name = 'createTable'
+  AND request_params['catalog_name'] = '{{ x.catalogo or "<catalogo>" }}'
+  AND event_date >= current_date() - 30
+GROUP BY 1 ORDER BY criacoes DESC
+```
+
+**Safras:** troque `vendas_20251101`, `vendas_20251102`… por uma tabela `vendas` com a coluna `data_referencia` (partição por liquid clustering, se for grande). Assim a classificação roda uma vez por tabela.
+{% endblock %}
+{% block validar %}
+- O custo diário de Data Classification do catálogo deve cair em poucos dias:
+
+```sql
+SELECT usage_date, sum(usage_quantity) AS dbu
+FROM system.billing.usage
+WHERE billing_origin_product = 'DATA_CLASSIFICATION' AND usage_metadata.catalog_id = '{{ x.catalog_id or "<catalog_id>" }}'
+  AND usage_date >= current_date() - 14
+GROUP BY 1 ORDER BY 1
+```
+{% endblock %}
+{% block desfazer %}
+- Remova os schemas da lista `excluded_schemas` (interface ou o mesmo `PATCH`); a classificação volta a cobri-los no próximo ciclo.
+{% endblock %}

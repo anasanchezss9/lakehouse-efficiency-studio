@@ -1,0 +1,274 @@
+# Preset de demo: varejo com streaming pesado (design, seção 5A.5). Empresa fictícia.
+# Cenários: all-purpose dominante, produção em all-purpose (jobs e SUBMIT_RUN de orquestrador),
+# clusters sem auto-termination, streaming de 5 min em tabela pouco lida, tabelas escritas e não
+# lidas, gasto sem tag, Data Classification caro em exploração e em safras, jobs com 100% de falha.
+# "hub" é o workspace real da instância de demo (IDs reais vêm de demo/estado_demo.json).
+
+nome: varejo-streaming-pesado
+empresa: Aurora Varejo (fictícia)
+cloud: GCP
+dias_historico: 90
+semente: 42
+catalogo_ficticio: aurora_prod
+catalogo_sandbox: aurora_sandbox
+# Janelas de leitura (hora_ini/hora_fim nas leituras das tabelas) no horário local; o billing e a linhagem são UTC.
+horas_utc_local: 3
+
+workspaces:
+  - {id: hub, nome: hub-plataforma}
+  - {id: "4100000000000101", nome: varejo-prod-ingestao, url: "https://varejo-prod-ingestao.gcp.databricks.example"}
+  - {id: "4100000000000102", nome: varejo-prod-transformacao, url: "https://varejo-prod-transformacao.gcp.databricks.example"}
+  - {id: "4100000000000103", nome: exploracao, url: "https://exploracao.gcp.databricks.example"}
+  - {id: "4100000000000104", nome: varejo-dev, url: "https://varejo-dev.gcp.databricks.example"}
+  - {id: "4100000000000105", nome: varejo-assistentes, url: "https://varejo-assistentes.gcp.databricks.example"}
+
+precos_usd_dbu:
+  PREMIUM_ALL_PURPOSE_COMPUTE: 0.55
+  PREMIUM_JOBS_COMPUTE: 0.15
+  PREMIUM_JOBS_SERVERLESS_COMPUTE_US_EAST4: 0.35
+  PREMIUM_SQL_PRO_COMPUTE: 0.69
+  PREMIUM_SERVERLESS_SQL_COMPUTE_US_EAST4: 0.88
+  PREMIUM_DLT_PRO_COMPUTE: 0.25
+  PREMIUM_DLT_ADVANCED_COMPUTE: 0.36
+  PREMIUM_SERVERLESS_REAL_TIME_INFERENCE_US_EAST4: 0.07
+  PREMIUM_DATABASE_SERVERLESS_COMPUTE_US_EAST4: 0.40
+
+# Clusters all-purpose. ligado: 24x7 | comercial (8h-20h, seg-sex). ocupado: [hora_ini, hora_fim) com CPU alta.
+# availability: workers preemptible com fallback por padrão; ON_DEMAND_GCP nos cenários do C43 (o streaming contínuo fica fora).
+# policy: id da compute policy (o padrão de workflows da instalação casa com o id no demo).
+clusters:
+  - {id: real, ws: hub, nome: les-demo-ap-sem-autoterminacao, autoterm: 0, node: n2-standard-4, dbu_h: 2, ligado: 24x7, ocupado: [9, 12], cpu: 30, tags: {les_demo: "true"}}
+  - {id: 1124-010101-les0012, ws: hub, nome: ap-plataforma-ops, autoterm: 30, node: n2-standard-4, dbu_h: 2, ligado: comercial, ocupado: [9, 18], cpu: 25, tags: {area: plataforma}}
+  - {id: 1124-010101-les0001, ws: "4100000000000101", nome: ap-ingestao-streaming-01, autoterm: 0, node: n2-highmem-16, dbu_h: 12, ligado: 24x7, ocupado: [0, 24], cpu: 22, tags: {area: dados}, policy: pol-producao-ingestao, availability: ON_DEMAND_GCP}
+  - {id: 1124-010101-les0002, ws: "4100000000000101", nome: ap-ingestao-batch-02, autoterm: 120, node: n2-standard-16, dbu_h: 8, ligado: 24x7, ocupado: [1, 10], cpu: 45, tags: {}, pool: les-pool-0001, policy: pol-producao-ingestao}
+  - {id: 1124-010101-les0003, ws: "4100000000000101", nome: ap-cdc-merge-03, autoterm: 0, node: n2-highmem-8, dbu_h: 10, ligado: 24x7, ocupado: [0, 24], cpu: 18, tags: {area: dados}, policy: pol-producao-ingestao}
+  - {id: 1124-010101-les0004, ws: "4100000000000102", nome: ap-transformacao-01, autoterm: 60, node: n2-standard-16, dbu_h: 9, ligado: 24x7, ocupado: [0, 24], cpu: 35, tags: {area: dados}, policy: pol-workflows-autoatendimento, availability: ON_DEMAND_GCP}
+  - {id: 1124-010101-les0005, ws: "4100000000000102", nome: ap-gold-02, autoterm: 0, node: n2-standard-8, dbu_h: 6, ligado: 24x7, ocupado: [0, 24], cpu: 15, tags: {area: financeiro}, policy: pol-workflows-autoatendimento}
+  - {id: 1124-010101-les0006, ws: "4100000000000103", nome: ap-exploracao-analistas, autoterm: 0, node: n2-highmem-8, dbu_h: 6, ligado: 24x7, ocupado: [9, 18], cpu: 20, tags: {}}
+  - {id: 1124-010101-les0007, ws: "4100000000000103", nome: ap-exploracao-ds, autoterm: 240, node: n2-highmem-16, dbu_h: 8, ligado: 24x7, ocupado: [10, 17], cpu: 40, tags: {area: marketing}, availability: ON_DEMAND_GCP}
+  - {id: 1124-010101-les0008, ws: "4100000000000103", nome: ap-sandbox-safras, autoterm: 45, node: n2-highmem-8, dbu_h: 9, ligado: comercial, ocupado: [9, 16], cpu: 30, tags: {}}
+  - {id: 1124-010101-les0009, ws: "4100000000000104", nome: ap-dev-01, autoterm: 0, node: n2-standard-4, dbu_h: 3, ligado: 24x7, ocupado: [9, 19], cpu: 25, tags: {}}
+  - {id: 1124-010101-les0010, ws: "4100000000000104", nome: ap-dev-time-dados, autoterm: 20, node: n2-standard-4, dbu_h: 2, ligado: comercial, ocupado: [9, 18], cpu: 30, tags: {area: dados}}
+  # Streams iniciados de notebook em all-purpose compartilhado, sem tarefas de job (C32): um cluster por criticidade.
+  - {id: 1124-010101-les0013, ws: "4100000000000101", nome: ap-streaming-ingestao-01, autoterm: 120, node: n2-highmem-16, dbu_h: 14, ligado: 24x7, ocupado: [0, 24], cpu: 33, tags: {area: dados}}
+  - {id: 1124-010101-les0014, ws: "4100000000000101", nome: ap-streaming-criticos-02, autoterm: 120, node: n2-highmem-8, dbu_h: 8, ligado: 24x7, ocupado: [0, 24], cpu: 28, tags: {area: dados}}
+  # Jobs curtos e frequentes num all-purpose compartilhado de propósito (C61): o job cluster demorava mais para ligar do que para rodar.
+  - {id: 1124-010101-les0015, ws: "4100000000000102", nome: ap-jobs-curtos-ops, autoterm: 120, node: n2-standard-4, dbu_h: 3, ligado: 24x7, ocupado: [0, 24], cpu: 20, tags: {area: plataforma}}
+
+# Jobs. cluster: id de cluster all-purpose | job (job compute) | serverless.
+# execucoes_dia, duracao_min, sucesso_pct; continuo: um run de 24 h por dia.
+jobs:
+  - {id: "9100000000001", ws: "4100000000000101", nome: ing_pedidos_stream, cluster: 1124-010101-les0001, trigger: CONTINUOUS, continuo: true, sucesso_pct: 100, area: dados}
+  - {id: "9100000000002", ws: "4100000000000101", nome: ing_estoque_stream, cluster: 1124-010101-les0001, trigger: CONTINUOUS, continuo: true, sucesso_pct: 100, area: dados}
+  - {id: "9100000000003", ws: "4100000000000101", nome: ing_clickstream_5min, cluster: 1124-010101-les0001, trigger: PERIODIC, execucoes_dia: 288, duracao_min: 4, sucesso_pct: 99, area: marketing}
+  - {id: "9100000000004", ws: "4100000000000101", nome: cdc_clientes_merge, cluster: 1124-010101-les0003, trigger: PERIODIC, execucoes_dia: 288, duracao_min: 3, sucesso_pct: 98}
+  - {id: "9100000000005", ws: "4100000000000101", nome: cdc_pedidos_merge, cluster: 1124-010101-les0003, trigger: PERIODIC, execucoes_dia: 288, duracao_min: 3, sucesso_pct: 99}
+  - {id: "9100000000006", ws: "4100000000000101", nome: ing_erp_produtos, cluster: 1124-010101-les0002, trigger: CRON, execucoes_dia: 24, duracao_min: 10, sucesso_pct: 97}
+  - {id: "9100000000007", ws: "4100000000000101", nome: ing_erp_precos, cluster: 1124-010101-les0002, trigger: CRON, execucoes_dia: 24, duracao_min: 8, sucesso_pct: 99}
+  - {id: "9100000000008", ws: "4100000000000101", nome: ing_lojas, cluster: 1124-010101-les0002, trigger: CRON, execucoes_dia: 4, duracao_min: 15, sucesso_pct: 100}
+  - {id: "9100000000009", ws: "4100000000000102", nome: trf_vendas_silver, cluster: 1124-010101-les0004, trigger: PERIODIC, execucoes_dia: 96, duracao_min: 6, sucesso_pct: 99, area: dados}
+  - {id: "9100000000010", ws: "4100000000000102", nome: trf_estoque_silver, cluster: 1124-010101-les0004, trigger: PERIODIC, execucoes_dia: 48, duracao_min: 7, sucesso_pct: 100, area: dados}
+  - {id: "9100000000011", ws: "4100000000000102", nome: trf_clientes_silver, cluster: 1124-010101-les0004, trigger: CRON, execucoes_dia: 24, duracao_min: 9, sucesso_pct: 100, area: dados}
+  - {id: "9100000000012", ws: "4100000000000102", nome: trf_margem_gold, cluster: 1124-010101-les0004, trigger: CRON, execucoes_dia: 4, duracao_min: 30, sucesso_pct: 100, area: financeiro}
+  - {id: "9100000000013", ws: "4100000000000102", nome: gold_kpis_diretoria_5min, cluster: 1124-010101-les0005, trigger: PERIODIC, execucoes_dia: 288, duracao_min: 3, sucesso_pct: 100, area: financeiro}
+  - {id: "9100000000014", ws: "4100000000000102", nome: gold_ruptura_lojas, cluster: 1124-010101-les0005, trigger: CRON, execucoes_dia: 24, duracao_min: 6, sucesso_pct: 100, area: logistica}
+  # job compute: workers, node, partida_min (tempo pago antes da 1ª tarefa) e cpu alimentam o C33/C34;
+  # timeout_s e alerta_duracao_s são guard-rails já configurados (saem do C33).
+  - {id: "9100000000015", ws: "4100000000000102", nome: rel_financeiro_diario, cluster: job, dbu_h: 8, trigger: CRON, execucoes_dia: 1, duracao_min: 60, sucesso_pct: 100, area: financeiro, timeout_s: 7200}
+  - {id: "9100000000016", ws: "4100000000000102", nome: etl_marketing_campanhas, cluster: job, dbu_h: 6, trigger: CRON, execucoes_dia: 4, duracao_min: 25, sucesso_pct: 100, area: marketing, cpu: 12}
+  # serverless em performance optimized (C41): lote agendado que poderia rodar em standard
+  - {id: "9100000000017", ws: "4100000000000102", nome: ml_previsao_demanda, cluster: serverless, dbu_h: 10, trigger: CRON, execucoes_dia: 1, duracao_min: 40, sucesso_pct: 100, area: logistica, alerta_duracao_s: 5400, performance_target: PERFORMANCE_OPTIMIZED}
+  - {id: "9100000000026", ws: "4100000000000102", nome: etl_pedidos_marketplace, cluster: serverless, dbu_h: 24, trigger: CRON, execucoes_dia: 6, duracao_min: 20, sucesso_pct: 100, area: dados, timeout_s: 3600, alerta_duracao_s: 2400, performance_target: PERFORMANCE_OPTIMIZED}
+  # autoatendimento sem guard-rails (C33): job cluster grande e execuções de 10 h de vez em quando
+  - {id: "9100000000023", ws: "4100000000000102", nome: relatorio_autoatendimento_vendas, cluster: job, dbu_h: 30, workers: 24, node: n2-highmem-16, trigger: CRON, execucoes_dia: 2, duracao_min: 45, duracao_longa_min: 600, pct_longas: 15, sucesso_pct: 100, area: vendas, cpu: 35, availability: ON_DEMAND_GCP}
+  # média frequência e caro (C06): a cada ~50 min, em job compute
+  - {id: "9100000000022", ws: "4100000000000102", nome: agg_pedidos_canal_50min, cluster: job, dbu_h: 20, trigger: PERIODIC, execucoes_dia: 29, duracao_min: 18, sucesso_pct: 100, area: dados, availability: ON_DEMAND_GCP}
+  # Tempestividade (C45): fluxo raw -> silver -> três golds, tudo a cada 5 min. Um gold é lido por dashboard a cada
+  # hora, outro por Genie 1x por dia e o terceiro por uma query a cada 5 min (limita raw, silver e o próprio gold).
+  - {id: "9100000000031", ws: "4100000000000102", nome: pedidos_eventos_raw_5min, cluster: job, dbu_h: 6, trigger: CRON, execucoes_dia: 288, duracao_min: 3, sucesso_pct: 100, area: dados}
+  - {id: "9100000000032", ws: "4100000000000102", nome: pedidos_eventos_silver_5min, cluster: job, dbu_h: 6, trigger: CRON, execucoes_dia: 288, duracao_min: 3, sucesso_pct: 100, area: dados}
+  - {id: "9100000000033", ws: "4100000000000102", nome: gold_vendas_por_hora_5min, cluster: job, dbu_h: 6, trigger: CRON, execucoes_dia: 288, duracao_min: 2, sucesso_pct: 100, area: vendas}
+  - {id: "9100000000034", ws: "4100000000000102", nome: gold_resumo_diario_lojas_5min, cluster: job, dbu_h: 6, trigger: CRON, execucoes_dia: 288, duracao_min: 2, sucesso_pct: 100, area: vendas}
+  - {id: "9100000000035", ws: "4100000000000102", nome: gold_ruptura_tempo_real_5min, cluster: job, dbu_h: 6, trigger: CRON, execucoes_dia: 288, duracao_min: 2, sucesso_pct: 100, area: logistica}
+  # jobs que falham
+  - {id: real, ws: hub, nome: les-demo-job-falha-proposital, cluster: serverless, dbu_h: 1.5, trigger: CRON, execucoes_dia: 4, duracao_min: 2, sucesso_pct: 0, tags: {les_demo: "true", app: lakehouse-efficiency-studio}}
+  - {id: "9100000000018", ws: "4100000000000102", nome: sync_crm_legado, cluster: job, dbu_h: 6, trigger: CRON, execucoes_dia: 24, duracao_min: 5, sucesso_pct: 0, deployment: BUNDLE, area: vendas}
+  - {id: "9100000000019", ws: "4100000000000101", nome: export_parceiro_sftp, cluster: job, dbu_h: 4, trigger: PERIODIC, execucoes_dia: 12, duracao_min: 4, sucesso_pct: 0, tags: {rede_privada: "true"}}
+  - {id: "9100000000020", ws: "4100000000000101", nome: ing_api_frete, cluster: job, dbu_h: 4, trigger: PERIODIC, execucoes_dia: 48, duracao_min: 6, sucesso_pct: 35, area: logistica}
+  # C14: pausado pelo processo do próprio cliente há 10 dias (sem a tag les-pausado) e falhando desde ontem
+  - {id: "9100000000024", ws: "4100000000000101", nome: carga_cupons_parceiro, cluster: job, dbu_h: 4, trigger: PERIODIC, execucoes_dia: 12, duracao_min: 5, sucesso_pct: 0, pausado: true, pausado_ha_dias: 10, area: marketing}
+  - {id: "9100000000025", ws: "4100000000000102", nome: sync_precos_marketplace, cluster: job, dbu_h: 4, trigger: PERIODIC, execucoes_dia: 24, duracao_min: 6, sucesso_pct: 97, falha_ha_dias: 1, area: vendas}
+  - {id: "9100000000021", ws: "4100000000000102", nome: score_churn_clientes, cluster: job, dbu_h: 8, trigger: CRON, execucoes_dia: 4, duracao_min: 30, duracao_longa_min: 150, pct_longas: 5, sucesso_pct: 45, area: marketing, cpu: 70}
+
+  # C61: jobs de 1-3 min a cada 5-15 min no all-purpose compartilhado; ing_ casa com regex_rede_privada (rede interna, sem NCC)
+  - {id: "9100000000041", ws: "4100000000000102", nome: chk_estoque_lojas_5min, cluster: 1124-010101-les0015, trigger: PERIODIC, execucoes_dia: 288, duracao_min: 2, sucesso_pct: 100, area: plataforma}
+  - {id: "9100000000042", ws: "4100000000000102", nome: atualiza_vitrine_site_10min, cluster: 1124-010101-les0015, trigger: PERIODIC, execucoes_dia: 144, duracao_min: 1, sucesso_pct: 100, area: vendas}
+  - {id: "9100000000043", ws: "4100000000000102", nome: alerta_ruptura_15min, cluster: 1124-010101-les0015, trigger: PERIODIC, execucoes_dia: 96, duracao_min: 3, sucesso_pct: 100, area: logistica}
+  - {id: "9100000000044", ws: "4100000000000102", nome: ing_pdv_lojas_10min, cluster: 1124-010101-les0015, trigger: PERIODIC, execucoes_dia: 144, duracao_min: 2, sucesso_pct: 100, area: vendas}
+
+# Execuções disparadas pelo orquestrador externo (SUBMIT_RUN) em cluster all-purpose já ligado.
+submit_runs:
+  - {ws: "4100000000000101", dag: dag_ingestao_erp, cluster: 1124-010101-les0002, execucoes_dia: 1, duracao_min: 45, hora: 3}
+  - {ws: "4100000000000101", dag: dag_vendas_diario, cluster: 1124-010101-les0002, execucoes_dia: 1, duracao_min: 30, hora: 4}
+  - {ws: "4100000000000102", dag: dag_gold_diario, cluster: 1124-010101-les0004, execucoes_dia: 2, duracao_min: 20, hora: 5}
+
+pipelines:
+  - {id: les-pipe-0001, ws: "4100000000000101", nome: dlt_pedidos_bronze, continuo: true, serverless: false, edicao: PRO, dbu_h: 6, area: dados}
+  - {id: les-pipe-0002, ws: "4100000000000102", nome: dlt_marketing_atribuicao, continuo: false, serverless: true, edicao: ADVANCED, dbu_dia: 40, area: marketing, budget_policy: bp-marketing, performance_target: PERFORMANCE_OPTIMIZED}
+
+# consultas_dia (dias úteis, 8h-20h), p50_s, pct_fila e pct_spill alimentam o query.history (C40 e C44).
+warehouses:
+  - {id: les-wh-0001, ws: "4100000000000103", nome: wh-bi-exploracao, tipo: PRO, tamanho: Medium, auto_stop: 60, sku: PREMIUM_SQL_PRO_COMPUTE, dbu_dia: 288, area: dados, consultas_dia: 120, p50_s: 18, pct_fila: 1, pct_spill: 0.5}
+  # subdimensionado (C44): fila em ~12% das consultas e spill em ~3%
+  - {id: les-wh-0002, ws: "4100000000000102", nome: wh-dashboards, tipo: SERVERLESS, tamanho: Small, auto_stop: 10, sku: PREMIUM_SERVERLESS_SQL_COMPUTE_US_EAST4, dbu_dia: 80, consultas_dia: 240, p50_s: 9, pct_fila: 12, pct_spill: 3}
+  # min_clusters 3 (C40) e superdimensionado (C44): Large com consultas curtas, sem fila nem spill
+  - {id: les-wh-0003, ws: "4100000000000102", nome: wh-painel-diretoria, tipo: SERVERLESS, tamanho: Large, min_clusters: 3, max_clusters: 6, auto_stop: 10, sku: PREMIUM_SERVERLESS_SQL_COMPUTE_US_EAST4, dbu_dia: 240, area: financeiro, consultas_dia: 160, p50_s: 2.5}
+  # warehouse real do demo (recursos_reais.py), serverless 2X-Small, parado; só para o auto-stop
+  - {id: real_wh, ws: hub, nome: les-demo-wh-auto-stop, tipo: SERVERLESS, tamanho: 2X-Small, auto_stop: 60, sku: PREMIUM_SERVERLESS_SQL_COMPUTE_US_EAST4, dbu_dia: 4, tags: {les_demo: "true"}}
+
+# Model Serving (C18/C40). oferta PROVISIONED_THROUGHPUT ou vazio; requisicoes_dia em horário comercial;
+# uso_dias: só nesses dias (dias atrás); log: false = endpoint sem usage tracking (nenhuma linha em endpoint_usage).
+serving:
+  # provisioned throughput sem nenhuma requisição há 40 dias, com o log ligado (C18 com valor)
+  - {id: ep-les-0001, ws: "4100000000000105", nome: assistente-lojas-pt, entidade: FOUNDATION_MODEL, serving_type: FOUNDATION_MODEL, oferta: PROVISIONED_THROUGHPUT, min_pt: 50, dbu_dia: 1500, requisicoes_dia: 30, uso_dias: [80, 41], task: llm/v1/chat, area: marketing}
+  # modelo próprio em CPU com min_concurrency 4: usado só em horário comercial (C40 medido)
+  - {id: ep-les-0002, ws: "4100000000000105", nome: churn-score-cpu, entidade: CUSTOM_MODEL, serving_type: MODEL, compute: CPU, min_concurrency: 4, dbu_dia: 260, requisicoes_dia: 120, area: marketing}
+  # GPU em desenvolvimento sem usage tracking (C18 só alerta; C40 pela premissa do propósito)
+  - {id: ep-les-0003, ws: "4100000000000104", nome: recomendacao-gpu-teste, entidade: CUSTOM_MODEL, serving_type: GPU_MODEL, compute: GPU_SMALL, min_concurrency: 1, dbu_dia: 400, log: false}
+  # pay-per-token com tráfego constante: fora dos dois checks (não cobra parado)
+  - {id: ep-les-0004, ws: "4100000000000105", nome: embeddings-catalogo, entidade: FOUNDATION_MODEL, serving_type: FOUNDATION_MODEL, dbu_dia: 900, requisicoes_dia: 200, task: llm/v1/embeddings}
+  # feature serving com scale-to-zero: fora (escala a zero)
+  - {id: ep-les-0005, ws: "4100000000000105", nome: features-recomendacao, entidade: FEATURE_SPEC, serving_type: FEATURE, min_concurrency: 0, dbu_dia: 60, requisicoes_dia: 300}
+
+# Lakebase (C40): compute com mínimo sempre ligado.
+lakebase:
+  - {id: lb-proj-0001, endpoint: ep-lb-catalogo, ws: "4100000000000105", dbu_dia: 120, compute_type: COMPUTE_NODE_ALWAYS_ON_MIN, area: vendas}
+  - {id: lb-proj-0002, endpoint: ep-lb-testes, ws: "4100000000000104", dbu_dia: 48, compute_type: COMPUTE_NODE_ALWAYS_ON_MIN}
+
+# Picos de gasto (C42): consumo extra só nos dias indicados (dias atrás: [mais antigo, mais recente]).
+# Um reprocessamento do relatório de autoatendimento e um produto novo (ai_query em lote na exploração).
+picos:
+  - {ws: "4100000000000102", produto: JOBS, sku: PREMIUM_JOBS_COMPUTE, job_id: "9100000000023", dbu_dia: 1500, dias: [3, 2], area: vendas}
+  - {ws: "4100000000000103", produto: AI_FUNCTIONS, sku: PREMIUM_SERVERLESS_REAL_TIME_INFERENCE_US_EAST4, dbu_dia: 3000, dias: [4, 1]}
+
+# Pools (C21): instâncias ociosas mantidas por min_idle.
+pools:
+  - {id: les-pool-0001, ws: "4100000000000101", nome: pool-ingestao-n2, node: n2-standard-8, min_idle: 4, autoterm: 60, max: 40}
+
+# Tarefas encadeadas (C19): bronze -> silver -> gold no mesmo job.
+cadeias:
+  - {job: "9100000000001", tarefas: [ler_kafka, bronze, silver, gold]}
+  - {job: "9100000000004", tarefas: [ler_cdc, merge_silver, dedup, publicar]}
+  - {job: "9100000000009", tarefas: [carregar, limpar, enriquecer, gravar]}
+
+# Unity Catalog: tabelas externas sem manutenção (C12) e métricas de storage (C24).
+tabelas_externas: {prefixo: legado_ext.vendas_hist_, n: 15, gb: [300, 1200]}
+metricas_storage:
+  - {nome: silver.pedidos, gb_ativos: 120, gb_time_travel: 610, gb_vacuumable: 380, arquivos: 52000}
+  - {nome: silver.clientes, gb_ativos: 80, gb_time_travel: 260, gb_vacuumable: 120, arquivos: 31000}
+  - {nome: gold.vendas_diarias, gb_ativos: 40, gb_time_travel: 6, gb_vacuumable: 2, arquivos: 900}
+  - {nome: gold.estoque_lojas, gb_ativos: 25, gb_time_travel: 4, gb_vacuumable: 1, arquivos: 600}
+  - {nome: gold.margem_produto, gb_ativos: 0.4, gb_time_travel: 0.1, gb_vacuumable: 0.05, arquivos: 2400}
+  # crescimento na camada de entrada (C35): gb_dia gera uma foto de 29 dias atrás
+  - {nome: bronze.pedidos_raw, gb_ativos: 900, gb_dia: 14, gb_time_travel: 40, gb_vacuumable: 10, arquivos: 30000}
+  - {nome: bronze.estoque_raw, gb_ativos: 420, gb_dia: 6, gb_time_travel: 20, gb_vacuumable: 5, arquivos: 15000}
+  - {nome: bronze.clickstream_raw, gb_ativos: 2600, gb_dia: 55, gb_time_travel: 90, gb_vacuumable: 30, arquivos: 90000}
+  - {nome: bronze.pedidos_dlt, gb_ativos: 700, gb_dia: 12, gb_time_travel: 30, gb_vacuumable: 8, arquivos: 22000}
+  - {nome: bronze.pagamentos_raw, gb_ativos: 300, gb_dia: 5, gb_time_travel: 10, gb_vacuumable: 3, arquivos: 9000}
+  - {nome: bronze.pix_raw, gb_ativos: 500, gb_dia: 9, gb_time_travel: 15, gb_vacuumable: 4, arquivos: 14000}
+# Tabelas particionadas (C25): colunas de partição no information_schema.columns.
+particionadas:
+  - {nome: silver.vendas, colunas: [data_venda]}
+  - {nome: silver.estoque, colunas: [data, loja]}
+  - {nome: gold.margem_produto, colunas: [loja]}
+  - {nome: gold.vendas_diarias, colunas: [data]}
+# Schemas com operações de Predictive Optimization nos últimos 30 dias (os demais ficam sem PO).
+po_schemas: [aurora_prod.gold]
+
+# Data Classification por catálogo (C09): custo diário (billing com usage_metadata.catalog_id) e eventos
+# do Unity Catalog no audit, em nível de conta (workspace_id = '0'; o workspace vem em request_params).
+# padrao safra: um nome novo por dia (data no nome); recria: os mesmos nomes recriados (mesmas colunas).
+catalogos_uc:
+  aurora_sandbox: 0d6e4c2a-5b1f-4a8e-9c3d-2f7a1b8e6c01
+  aurora_marketing: 5a2b9e7c-3d4f-4b6a-8e1c-9f0d2a7b3c02
+  aurora_prod: 9c8d7e6f-1a2b-4c3d-8e9f-0a1b2c3d4e03
+data_classification:
+  - {ws: "4100000000000103", catalogo: aurora_sandbox, dbu_dia: 320}
+  - {ws: "4100000000000102", catalogo: aurora_marketing, dbu_dia: 45, area: marketing}
+  - {ws: "4100000000000102", catalogo: aurora_prod, dbu_dia: 30, area: plataforma}
+audit_uc:
+  - {ws: "4100000000000103", catalogo: aurora_sandbox, schema: exploracao, padrao: safra, prefixo: vendas_safra_, por_dia: 40}
+  - {ws: "4100000000000103", catalogo: aurora_sandbox, schema: analistas, padrao: recria, prefixo: base_, nomes: 6, por_dia: 12}
+  - {ws: "4100000000000102", catalogo: aurora_marketing, schema: campanhas, padrao: safra, prefixo: campanha_, por_dia: 2}
+  - {ws: "4100000000000102", catalogo: aurora_marketing, schema: curado, padrao: recria, prefixo: dim_, nomes: 60, por_dia: 6}
+  - {ws: "4100000000000102", catalogo: aurora_prod, schema: silver, padrao: recria, prefixo: agg_, nomes: 4, por_dia: 8}
+
+# Linhagem. escreve: job/pipeline (id do preset); escritas_dia; leituras: [{tipo, por_dia, leitores}].
+tabelas:
+  # C61: a vitrine lê só tabela do Unity Catalog (linhagem: não precisa da rede interna)
+  - {nome: ops.alertas_ruptura, ws: "4100000000000102", escreve: "9100000000043", escritas_dia: 96, leituras: [{tipo: job, id: "9100000000042", por_dia: 144}]}
+  - {nome: bronze.pedidos_raw, ws: "4100000000000101", escreve: "9100000000001", escritas_dia: 288, leituras: [{tipo: job, id: "9100000000009", por_dia: 96}]}
+  - {nome: bronze.estoque_raw, ws: "4100000000000101", escreve: "9100000000002", escritas_dia: 288, leituras: [{tipo: job, id: "9100000000010", por_dia: 48}]}
+  - {nome: bronze.clickstream_raw, ws: "4100000000000101", escreve: "9100000000003", escritas_dia: 288, leituras: [{tipo: notebook, por_dia: 2}]}
+  - {nome: silver.clientes, ws: "4100000000000101", escreve: "9100000000004", escritas_dia: 288, leituras: [{tipo: dashboard, por_dia: 30}, {tipo: genie, por_dia: 12}]}
+  - {nome: silver.pedidos, ws: "4100000000000101", escreve: "9100000000005", escritas_dia: 288, leituras: [{tipo: dashboard, por_dia: 3}]}
+  - {nome: gold.kpis_diretoria, ws: "4100000000000102", escreve: "9100000000013", escritas_dia: 288, leituras: [{tipo: dashboard, por_dia: 4}]}
+  - {nome: bronze.pedidos_dlt, ws: "4100000000000101", escreve: les-pipe-0001, escritas_dia: 288, leituras: [{tipo: job, id: "9100000000009", por_dia: 96}]}
+  - {nome: bronze.pedidos_itens_dlt, ws: "4100000000000101", escreve: les-pipe-0001, escritas_dia: 288, leituras: [{tipo: query, por_dia: 2}]}
+  - {nome: silver.vendas, ws: "4100000000000102", escreve: "9100000000009", escritas_dia: 96, leituras: [{tipo: job, id: "9100000000012", por_dia: 4}, {tipo: dashboard, por_dia: 60}]}
+  - {nome: silver.estoque, ws: "4100000000000102", escreve: "9100000000010", escritas_dia: 48, leituras: [{tipo: dashboard, por_dia: 40}]}
+  - {nome: silver.produtos, ws: "4100000000000101", escreve: "9100000000006", escritas_dia: 24, leituras: [{tipo: dashboard, por_dia: 80}, {tipo: genie, por_dia: 20}]}
+  - {nome: gold.vendas_diarias, ws: "4100000000000102", escreve: "9100000000012", escritas_dia: 4, leituras: [{tipo: dashboard, por_dia: 300}, {tipo: genie, por_dia: 100}]}
+  - {nome: gold.estoque_lojas, ws: "4100000000000102", escreve: "9100000000014", escritas_dia: 24, leituras: [{tipo: dashboard, por_dia: 250}]}
+  - {nome: gold.margem_produto, ws: "4100000000000102", escreve: "9100000000012", escritas_dia: 4, leituras: [{tipo: dashboard, por_dia: 120}, {tipo: query, por_dia: 20}]}
+  - {nome: gold.campanhas_resultado, ws: "4100000000000102", escreve: "9100000000016", escritas_dia: 4, leituras: [{tipo: dashboard, por_dia: 25}]}
+  - {nome: gold.previsao_demanda, ws: "4100000000000102", escreve: "9100000000017", escritas_dia: 1, leituras: [{tipo: job, id: "9100000000014", por_dia: 24}, {tipo: dashboard, por_dia: 15}]}
+  - {nome: gold.atribuicao_marketing, ws: "4100000000000102", escreve: les-pipe-0002, escritas_dia: 4, leituras: [{tipo: dashboard, por_dia: 8}]}
+  - {nome: gold.financeiro_diario, ws: "4100000000000102", escreve: "9100000000015", escritas_dia: 1, leituras: [{tipo: dashboard, por_dia: 35}]}
+  - {nome: silver.lojas, ws: "4100000000000101", escreve: "9100000000008", escritas_dia: 4, leituras: [{tipo: dashboard, por_dia: 1}]}
+  # Tempestividade (C45). leitores: 1 = um só consumidor (o id não se divide por leitor); hora_ini/hora_fim: janela local.
+  - {nome: raw.pedidos_eventos, ws: "4100000000000102", escreve: "9100000000031", escritas_dia: 288, leituras: [{tipo: job, id: "9100000000032", por_dia: 288}]}
+  - {nome: silver.pedidos_eventos, ws: "4100000000000102", escreve: "9100000000032", escritas_dia: 288,
+     leituras: [{tipo: job, id: "9100000000033", por_dia: 288}, {tipo: job, id: "9100000000034", por_dia: 288}, {tipo: job, id: "9100000000035", por_dia: 288}]}
+  - {nome: gold.vendas_por_hora, ws: "4100000000000102", escreve: "9100000000033", escritas_dia: 288,
+     leituras: [{tipo: dashboard, id: painel-vendas-por-hora, por_dia: 12, hora_ini: 8, hora_fim: 20, leitores: 1}]}
+  - {nome: gold.resumo_diario_lojas, ws: "4100000000000102", escreve: "9100000000034", escritas_dia: 288,
+     leituras: [{tipo: genie, id: genie-diretoria-lojas, por_dia: 1, hora_ini: 9, hora_fim: 10, leitores: 1}]}
+  - {nome: gold.ruptura_tempo_real, ws: "4100000000000102", escreve: "9100000000035", escritas_dia: 288,
+     leituras: [{tipo: query, id: monitor-ruptura-estoque, por_dia: 288, leitores: 1}]}
+  # escritas de streams iniciados de notebook (C32, C35): escreve "nb:<id do notebook>"
+  - {nome: bronze.pagamentos_raw, ws: "4100000000000101", escreve: "nb:3301000000000001", escritas_dia: 96, leituras: [{tipo: job, id: "9100000000009", por_dia: 96}]}
+  - {nome: bronze.devolucoes_raw, ws: "4100000000000101", escreve: "nb:3301000000000002", escritas_dia: 96, leituras: [{tipo: job, id: "9100000000009", por_dia: 48}]}
+  - {nome: bronze.pix_raw, ws: "4100000000000101", escreve: "nb:3301000000000011", escritas_dia: 96, leituras: [{tipo: job, id: "9100000000009", por_dia: 96}]}
+
+# Tabelas escritas todos os dias e nunca lidas (C08): geradas por prefixo × quantidade.
+tabelas_sem_leitura:
+  - {prefixo: silver.erp_aux_, n: 12, ws: "4100000000000101", escreve: "9100000000006"}
+  - {prefixo: silver.precos_hist_, n: 8, ws: "4100000000000101", escreve: "9100000000007"}
+  - {prefixo: gold.rel_legado_, n: 10, ws: "4100000000000102", escreve: "9100000000011"}
+  - {prefixo: gold.mkt_export_, n: 6, ws: "4100000000000102", escreve: "9100000000016"}
+  - {prefixo: sandbox:exploracao.safra_2025_, n: 6, ws: "4100000000000103", escreve: notebook}
+
+# Notebooks em clusters all-purpose (audit verboso: notebook.attachNotebook e runCommand).
+# stream: readStream/writeStream no código, um attach por dia (C32). interativo: comandos por dia útil com
+# linguagem e segundos de execução (C13).
+notebooks:
+  - {id: "3301000000000001", ws: "4100000000000101", cluster: 1124-010101-les0013, tipo: stream, usuario: dados.carla@aurora.example, topico: pagamentos, tabela: aurora_prod.bronze.pagamentos_raw}
+  - {id: "3301000000000002", ws: "4100000000000101", cluster: 1124-010101-les0013, tipo: stream, usuario: dados.carla@aurora.example, topico: devolucoes, tabela: aurora_prod.bronze.devolucoes_raw}
+  - {id: "3301000000000003", ws: "4100000000000101", cluster: 1124-010101-les0013, tipo: stream, usuario: dados.carla@aurora.example, topico: avaliacoes}
+  - {id: "3301000000000004", ws: "4100000000000101", cluster: 1124-010101-les0013, tipo: stream, usuario: dados.carla@aurora.example, topico: frete_eventos}
+  - {id: "3301000000000005", ws: "4100000000000101", cluster: 1124-010101-les0013, tipo: stream, usuario: dados.carla@aurora.example, topico: cupons}
+  - {id: "3301000000000011", ws: "4100000000000101", cluster: 1124-010101-les0014, tipo: stream, usuario: dados.carla@aurora.example, topico: pix_eventos, tabela: aurora_prod.bronze.pix_raw}
+  - {id: "3301000000000012", ws: "4100000000000101", cluster: 1124-010101-les0014, tipo: stream, usuario: dados.carla@aurora.example, topico: antifraude_sinais}
+  - {id: "3301000000000013", ws: "4100000000000101", cluster: 1124-010101-les0014, tipo: stream, usuario: dados.carla@aurora.example, topico: estoque_lojas_eventos}
+  - {id: "3303000000000001", ws: "4100000000000103", cluster: 1124-010101-les0006, tipo: interativo, usuario: analista.ana@aurora.example, linguagem: sql, comandos_dia: 40, seg: 45, janela_h: 4}
+  - {id: "3303000000000002", ws: "4100000000000103", cluster: 1124-010101-les0006, tipo: interativo, usuario: analista.bruno@aurora.example, linguagem: sql, comandos_dia: 30, seg: 60, janela_h: 4}
+  - {id: "3303000000000003", ws: "4100000000000103", cluster: 1124-010101-les0006, tipo: interativo, usuario: mkt.edu@aurora.example, linguagem: sql, comandos_dia: 25, seg: 30, janela_h: 4}
+  - {id: "3303000000000004", ws: "4100000000000103", cluster: 1124-010101-les0006, tipo: interativo, usuario: dados.carla@aurora.example, linguagem: python, comandos_dia: 10, seg: 120}
+  - {id: "3303000000000005", ws: "4100000000000103", cluster: 1124-010101-les0006, tipo: interativo, usuario: dados.carla@aurora.example, linguagem: sql, comandos_dia: 10, seg: 20, janela_h: 4}
+  - {id: "3303000000000011", ws: "4100000000000103", cluster: 1124-010101-les0008, tipo: interativo, usuario: fin.fabi@aurora.example, linguagem: sql, comandos_dia: 35, seg: 50, janela_h: 3}
+  - {id: "3303000000000012", ws: "4100000000000103", cluster: 1124-010101-les0008, tipo: interativo, usuario: diretoria.dani@aurora.example, linguagem: sql, comandos_dia: 15, seg: 20, janela_h: 3}
+  - {id: "3303000000000013", ws: "4100000000000103", cluster: 1124-010101-les0008, tipo: interativo, usuario: analista.bruno@aurora.example, linguagem: python, comandos_dia: 2, seg: 30, janela_h: 3}
+
+usuarios_ficticios: [analista.ana@aurora.example, analista.bruno@aurora.example, dados.carla@aurora.example,
+                     diretoria.dani@aurora.example, mkt.edu@aurora.example, fin.fabi@aurora.example]

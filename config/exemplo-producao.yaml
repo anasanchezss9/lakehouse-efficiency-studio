@@ -1,0 +1,93 @@
+# Modelo de configuração para uma instalação nova em produção. Copie para config/lakehouse-efficiency-studio.yaml,
+# preencha os campos <...> e rode install/prereqs.py (docs/pt-BR/INSTALACAO.md). O pacote de instalação já traz
+# este modelo no lugar da configuração da instância de demonstração.
+
+versao_config: 1
+
+modo: producao                  # views de fontes sobre system.*; a fonte é sempre a real
+fonte_dados: real
+
+organizacao:
+  nome: "<Nome da organização>"
+  nome_real: ""
+  logo: ""                      # URL ou caminho em /static/brand/; vazio usa só o nome
+
+cloud: gcp                      # gcp | aws | azure
+regiao: "<região do workspace hub>"
+idioma_padrao: pt-BR            # pt-BR | en
+fuso_horario: America/Sao_Paulo
+tema: neutro
+
+moeda: BRL
+cambio: 5.40                    # unidades da moeda por 1 USD
+desconto: 0.0                   # desconto contratual (0.0 a 1.0); account_prices, quando existir, substitui
+
+catalogo_app: "<catálogo dedicado>"
+schema_app: les_app
+schema_controle: les_controle
+schema_fontes: les_fontes
+restringir_fontes: false        # true só se o catálogo herdar SELECT de grupos amplos (INSTALACAO.md, 2.4)
+
+app_nome: lakehouse-efficiency-studio   # o mesmo de --var app_name no bundle deploy
+warehouse_id: "<id do SQL warehouse serverless>"
+workspace_hub: "https://<host do workspace hub>"
+llm_endpoint: databricks-claude-sonnet-5-5
+
+tag_chargeback:
+  chave: area
+  valores: []
+
+orquestrador_externo:
+  nome: ""
+  regex_run_name: '(#.*|(__|_|-)?\d{4}-?\d{2}-?\d{2}.*)$'
+
+fontes_streaming: []
+
+padroes:
+  regex_sandbox: ""
+  regex_safra: '(?i)(^|_)(19|20)\d{2}[_-]?(0[1-9]|1[0-2])([_-]?(0[1-9]|[12]\d|3[01]))?($|_)'
+  regex_camada_ingestao: '(?i)(^|[._])(raw|bronze)'
+  regex_rede_privada: ""
+  tag_rede_privada: ""
+  regex_policy_jobs: ""
+
+orcamentos: {}
+limiares: {}
+propositos: {}
+
+grupos:
+  usuarios: les-usuarios
+  aprovadores: les-aprovadores
+  admins: les-admins
+
+executor:
+  nome: sp-les-executor
+  client_id: ""                 # preenchido pelo install/executor.py
+  secret_scope: les
+  secret_key: executor-client-secret
+  workspaces: []
+
+modo_automatico:
+  global: desligado
+  por_acao:
+    definir_auto_termination: desligado
+    pausar_job: desligado
+    aplicar_tag: desligado
+    migrar_job_compute: desligado
+    ligar_photon: desligado
+    modo_performance_standard: desligado
+    ajustar_agendamento: desligado
+    auto_stop_warehouse: desligado
+    min_clusters_warehouse: desligado
+    quarentena_tabela: desligado
+    predictive_optimization: desligado
+
+aprovacao:
+  # Na conta do cliente, até o risco baixo passa por aprovação e por duas pessoas: quem age é o SP executor,
+  # que pode alterar objetos em que quem pediu não tem permissão.
+  aprovacao_obrigatoria_riscos: [baixo, medio, alto]
+  duas_pessoas_riscos: [baixo, medio, alto]
+  exigir_numero_mudanca: false
+
+periodo_padrao_dias: 30
+checks_desligados: {}

@@ -1,0 +1,39 @@
+{% extends "_base.md.j2" %}
+{% block mudar %}
+- **Nothing changes on its own:** this is an alert for out-of-pattern spend on `{{ f.objeto_nome }}` in workspace **{{ f.workspace_nome }}**. The cost above the baseline ({{ cfg.moeda }} {{ ev.custo_acima_base }}) is cost at risk, not savings.
+- **Evidence:** a spike of {{ cfg.moeda }} {{ ev.custo_dia_pico }}/day against {{ cfg.moeda }} {{ ev.media_base_dia }}/day in the baseline ({{ ev.razao_media }}×, {{ ev.desvios_padrao }} standard deviations), on {{ ev.dias_com_pico }} day(s): {{ x.datas | join(", ") }}.
+{% endblock %}
+{% block antes %}
+- **Owners:** talk to the owners of the resources that grew the most before changing anything; a planned reprocessing or a new load explains the spike.
+- **Required permission:** read on `system.billing.usage` (or on the app's source views).
+{% endblock %}
+{% block como %}
+**1. See who grew:**
+{% for r in ([] if x.recursos is string else x.recursos) %}
+- `{{ r.recurso_nome or r.recurso_id }}` (`{{ r.recurso_id }}`): +{{ cfg.moeda }} {{ r.crescimento }} on the spike days
+{% else %}
+- Billing does not attribute this product to a resource: open the per-SKU detail below.
+{% endfor %}
+
+**2. Detail by day, SKU and resource:**
+
+```sql
+SELECT usage_date, sku_name,
+       coalesce(usage_metadata.job_id, usage_metadata.cluster_id, usage_metadata.warehouse_id, usage_metadata.endpoint_id) AS resource,
+       round(sum(usage_quantity), 1) AS dbu
+FROM system.billing.usage
+WHERE workspace_id = '{{ f.workspace_id }}' AND billing_origin_product = '{{ x.produto }}'
+  AND usage_date >= current_date() - 35
+GROUP BY ALL ORDER BY usage_date DESC, dbu DESC
+```
+
+**3. Decide:** if the increase was not expected, fix it at the source (looping job, cluster that did not stop, repeated query). If it was, record the reason and adjust the area budget (C36).
+
+**4. To stop depending on the scan:** create a scheduled SQL alert on the same query (Databricks SQL → Alerts) notifying the owner, or an account budget with notifications.
+{% endblock %}
+{% block validar %}
+- The product's daily cost goes back close to the baseline average over the next days.
+{% endblock %}
+{% block desfazer %}
+- There is no change to undo: the alert is read-only.
+{% endblock %}

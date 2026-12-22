@@ -1,0 +1,52 @@
+{% extends "_base.md.j2" %}
+{% block mudar %}
+- **Change:** remove from the Data Classification scope the schemas of catalog `{{ x.catalogo or f.objeto_nome }}` that hold no curated data (exploration, sandbox, tables with a date in the name) and replace the dated "snapshot" tables with one table and a date column.
+- **Evidence:** {{ ev.criacoes }} tables created in the period, {{ ev.nomes_distintos }} distinct names, {{ ev.nomes_safra }} with a date in the name ({{ ev.fracao_safra }}%), {{ ev.exclusoes }} drops.
+{% if x.schemas_safra %}
+- **Schemas with snapshot tables:** {{ x.schemas_safra | join(", ") }}
+{% endif %}
+- **Why replacing `DROP` + `CREATE` with `CREATE OR REPLACE` is not enough:** recreating a table with the same name and the same columns normally reuses the classification result. The cost comes from **new names** (each snapshot is a new table) and from **changing columns**.
+{% endblock %}
+{% block antes %}
+- **Confirm with the catalog owner and with governance** that the schemas to exclude hold no sensitive data that needs classification (excluding them also removes them from masking suggestions).
+- **List the schemas** of the catalog and how many tables each one creates (query below, from the audit log).
+{% endblock %}
+{% block como %}
+**In the UI:** Catalog Explorer → catalog `{{ x.catalogo or f.objeto_nome }}` → **Data Classification** tab → *Scope* → exclude the exploration and snapshot schemas.
+
+**With the API** (check the body format in your account's Data Classification API reference):
+
+```bash
+curl -X PATCH "{{ host }}/api/data-classification/v1/catalogs/{{ x.catalogo or '<catalog>' }}/config?update_mask=excluded_schemas" \
+  -H "Authorization: Bearer $DATABRICKS_TOKEN" \
+  -d '{"excluded_schemas": ["<exploration_schema>", "<snapshot_schema>"]}'
+```
+
+**Tables created per schema in the period** (Unity Catalog events arrive with `workspace_id = '0'`):
+
+```sql
+SELECT request_params['schema_name'] AS schema_name, count(*) AS creations,
+       count(DISTINCT request_params['name']) AS distinct_names
+FROM system.access.audit
+WHERE service_name = 'unityCatalog' AND action_name = 'createTable'
+  AND request_params['catalog_name'] = '{{ x.catalogo or "<catalog>" }}'
+  AND event_date >= current_date() - 30
+GROUP BY 1 ORDER BY creations DESC
+```
+
+**Snapshot tables:** replace `sales_20251101`, `sales_20251102`… with one `sales` table and a `reference_date` column (liquid clustering if it is large). Classification then runs once per table.
+{% endblock %}
+{% block validar %}
+- The catalog's daily Data Classification cost should drop within a few days:
+
+```sql
+SELECT usage_date, sum(usage_quantity) AS dbu
+FROM system.billing.usage
+WHERE billing_origin_product = 'DATA_CLASSIFICATION' AND usage_metadata.catalog_id = '{{ x.catalog_id or "<catalog_id>" }}'
+  AND usage_date >= current_date() - 14
+GROUP BY 1 ORDER BY 1
+```
+{% endblock %}
+{% block desfazer %}
+- Remove the schemas from `excluded_schemas` (UI or the same `PATCH`); classification covers them again on the next cycle.
+{% endblock %}

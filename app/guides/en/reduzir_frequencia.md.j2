@@ -1,0 +1,35 @@
+{% extends "_base.md.j2" %}
+{% block mudar %}
+- **Proposed change:** lower the refresh frequency of `{{ f.objeto_nome }}` to its read cadence (30 or 60 min, or a scheduled `availableNow`).
+- **Evidence:** {{ ev.escritas_dia }} writes/day and {{ ev.leituras_dia }} reads/day; producer {{ ev.produtor }}.
+- **Data cost (estimate):** today {{ cfg.moeda }} {{ "{:,.0f}".format(ev.custo_mensal) }}/month; every 30 min ~{{ cfg.moeda }} {{ "{:,.0f}".format(ev.custo_mensal_30min) }}; every 60 min ~{{ cfg.moeda }} {{ "{:,.0f}".format(ev.custo_mensal_60min) }}.
+{% endblock %}
+{% block antes %}
+- **Business decision:** the frequency is agreed with the teams that read the table. The app gives the number; the decision is yours.
+- **Estimate assumption:** cost proportional to runs, with a 1.3 startup factor and ~4 min of startup per run. Measure it in a pilot.
+{% endblock %}
+{% block como %}
+**Structured Streaming (notebook or job):** replace the continuous trigger with a scheduled run that processes the backlog:
+
+```python
+(df.writeStream
+   .trigger(availableNow=True)          # was .trigger(processingTime="5 minutes")
+   .option("checkpointLocation", "<same checkpoint>")
+   .toTable("{{ f.objeto_id }}"))
+```
+
+Then schedule the job every 30 or 60 min (`schedule.quartz_cron_expression: "0 0/30 * * * ?"`).
+
+**Spark Declarative Pipelines:** switch the pipeline from *continuous* to *triggered* and schedule the update.
+{% endblock %}
+{% block validar %}
+```sql
+SELECT date(event_time) AS day, count(DISTINCT event_id) AS writes
+FROM system.access.table_lineage
+WHERE target_table_full_name = '{{ f.objeto_id }}' AND event_date >= current_date() - 7
+GROUP BY ALL ORDER BY day
+```
+{% endblock %}
+{% block desfazer %}
+- Restore the previous trigger; the checkpoint remains valid.
+{% endblock %}

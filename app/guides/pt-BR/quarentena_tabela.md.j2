@@ -1,0 +1,31 @@
+{% extends "_base.md.j2" %}
+{% block mudar %}
+- **Mudança:** marcar a tabela com a tag `quarentena=pendente` e um comentário, para o dono confirmar se ela ainda é usada. **Nunca apagar** neste passo.
+- **Evidência:** escrita em {{ ev.dias_com_escrita }} dias e nenhuma leitura na linhagem; produtor {{ ev.produtor }}.
+{% endblock %}
+{% block antes %}
+- **Confirme com o dono** da tabela e do produtor: a linhagem não vê leituras diretas no storage nem ferramentas fora do Unity Catalog.
+- **Permissão necessária:** `APPLY TAG` e `MODIFY` na tabela.
+{% endblock %}
+{% block como %}
+**Por SQL:**
+
+```sql
+ALTER TABLE {{ f.objeto_id }} SET TAGS ('quarentena' = 'pendente', 'quarentena_desde' = '{{ hoje }}');
+COMMENT ON TABLE {{ f.objeto_id }} IS 'Em quarentena desde {{ hoje }}: sem leitura há 90 dias. Fale com o time de plataforma antes de usar.'
+```
+
+**Depois da confirmação do dono:** pare o produtor (job ou pipeline) ou retire a tabela da lista de saídas dele. A remoção da tabela é decisão do dono e fica fora do app.
+{% endblock %}
+{% block validar %}
+```sql
+SELECT tag_name, tag_value FROM system.information_schema.table_tags
+WHERE catalog_name || '.' || schema_name || '.' || table_name = '{{ f.objeto_id }}'
+```
+{% endblock %}
+{% block desfazer %}
+```sql
+ALTER TABLE {{ f.objeto_id }} UNSET TAGS ('quarentena', 'quarentena_desde')
+```
+- Restaure o comentário anterior com `COMMENT ON TABLE`.
+{% endblock %}

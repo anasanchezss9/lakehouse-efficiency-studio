@@ -1,0 +1,81 @@
+# Databricks Asset Bundle do Lakehouse Efficiency Studio.
+#
+#   python install/prereqs.py --profile <perfil>                 # confere, prepara, grava app/les_config.yaml e o relatório
+#   python install/executor.py --profile <perfil>                # SP executor (opcional: só com o modo automático)
+#   databricks bundle deploy -t <alvo> -p <perfil> --var warehouse_id=<id> [--var app_name=<app_nome>] ...
+#   python install/prereqs.py --profile <perfil> --pos-deploy    # grants do SP do app e CAN_USE só para o grupo
+#   databricks bundle run lakehouse_efficiency_studio -t <alvo> -p <perfil>
+
+bundle:
+  name: lakehouse-efficiency-studio
+
+include:
+  - resources/*.yml
+
+# A configuração da instalação é gerada pelo prereqs.py e fica fora do git, mas vai no deploy.
+sync:
+  include:
+    - app/les_config.yaml
+    - demo/estado_demo.json   # IDs dos recursos fixos do demo (sem segredos), lido pelo job de regeneração
+  exclude:
+    - docs/demos/**           # vídeos ficam no repositório, não no workspace
+
+variables:
+  app_name:
+    description: Nome do Databricks App (o mesmo de app_nome na configuração; outra instância no mesmo workspace usa outro nome)
+    default: lakehouse-efficiency-studio
+  warehouse_id:
+    description: SQL warehouse serverless usado pelas consultas (o mesmo de config/lakehouse-efficiency-studio.yaml)
+  llm_endpoint:
+    description: Endpoint da Foundation Model API para explicações e guias
+    default: databricks-claude-sonnet-5-5
+  executor_secret_scope:
+    description: Secret scope com o segredo OAuth do SP executor (o mesmo de executor.secret_scope na configuração)
+    default: les
+  executor_secret_key:
+    description: Chave do segredo do SP executor no scope
+    default: executor-client-secret
+
+targets:
+  # Ambiente do cliente: aponte o profile da CLI para o workspace hub.
+  prod:
+    mode: production
+    workspace:
+      root_path: /Workspace/Shared/.bundle/${bundle.name}/${bundle.target}
+
+  # Instância de demonstração (dados sintéticos).
+  demo:
+    default: true
+    mode: production
+    # Aponte o profile da CLI para o workspace de demo e informe --var warehouse_id=<id>.
+    workspace:
+      root_path: /Workspace/Shared/.bundle/${bundle.name}/${bundle.target}
+    variables:
+      executor_secret_scope: les-demo
+    # Só no demo: regenera os dados sintéticos todo dia (não existe em produção).
+    resources:
+      jobs:
+        les_demo_regenerar_sintetico:
+          name: les-demo-regenerar-sintetico
+          description: Lakehouse Efficiency Studio (demo) - regenera os dados sintéticos todo dia antes do expediente.
+          tags:
+            les_demo: "true"
+            produto: lakehouse-efficiency-studio
+          schedule:
+            quartz_cron_expression: "0 30 5 * * ?"
+            timezone_id: America/Sao_Paulo
+            pause_status: UNPAUSED
+          max_concurrent_runs: 1
+          timeout_seconds: 3600
+          tasks:
+            - task_key: regenerar
+              spark_python_task:
+                python_file: demo/job_regenerar.py
+                parameters: ["--raiz", "${workspace.file_path}"]
+              environment_key: padrao
+          environments:
+            - environment_key: padrao
+              spec:
+                client: "2"
+                dependencies:
+                  - pyyaml

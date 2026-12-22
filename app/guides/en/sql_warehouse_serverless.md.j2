@@ -1,0 +1,61 @@
+{% extends "_base.md.j2" %}
+{% block mudar %}
+- **Change:** move the SQL load of all-purpose cluster `{{ f.objeto_nome }}` to a **serverless SQL warehouse** with a short auto-stop{% if x.modo == "reduzir" %} and then shrink the cluster for the users who stay on Python/Scala{% else %} and shut the cluster down once nobody depends on it{% endif %}.
+- **Evidence:** {{ ev.comandos }} commands from {{ ev.usuarios }} users; {{ ev.fracao_sql }}% of executed time is SQL; {{ ev.usuarios_so_sql }} users only run SQL; {{ ev.horas_ativas_sql }} active SQL hours.
+{% if x.usuarios_so_sql %}
+- **Who to move first (SQL only):** {{ x.usuarios_so_sql | join(", ") }}
+{% endif %}
+- **The whole bill:** today {{ cfg.moeda }} {{ ev.custo_mensal }} per month (DBU + VM) against ~{{ cfg.moeda }} {{ ev.custo_warehouse_mensal }} for the warehouse. The SQL Serverless DBU costs more than all-purpose, but there is no separate VM and no idle cluster.
+{% endblock %}
+{% block antes %}
+- **Size:** the estimate uses {{ x.dbu_h_warehouse }} DBU/h (Small). Start small and watch the queue (`query.history`); the warehouse scales on demand.
+- **Access:** Unity Catalog grants still apply; the group needs `CAN_USE` on the warehouse.
+- **SQL notebooks** can attach to a SQL warehouse; Python cells still need a cluster or notebook serverless.
+- **Power BI and AI/BI:** switch the connection from the cluster to the warehouse HTTP path.
+{% endblock %}
+{% block como %}
+**Create the warehouse** (CLI; adjust name and size):
+
+```bash
+databricks warehouses create --json '{
+  "name": "wh-{{ f.objeto_nome }}", "cluster_size": "Small", "enable_serverless_compute": true,
+  "warehouse_type": "PRO", "auto_stop_mins": 5, "max_num_clusters": 2,
+  "tags": {"custom_tags": [{"key": "{{ tag }}", "value": "<area>"}]}
+}'
+```
+
+**Grant the group access** (Permissions API; `CAN_USE` only for the users who need it):
+
+```bash
+databricks permissions update warehouses <warehouse_id> --json '{
+  "access_control_list": [{"group_name": "<SQL users group>", "permission_level": "CAN_USE"}]
+}'
+```
+
+**In the notebook:** compute selector → pick the SQL warehouse. **In Power BI:** the warehouse *Server hostname* and *HTTP path* (*Connection details* tab).
+
+**How much SQL each user runs on the cluster** (verbose audit logs):
+
+```sql
+SELECT user_identity.email AS user_email, lower(request_params['commandLanguage']) AS language, count(*) AS commands,
+       round(sum(try_cast(request_params['executionTime'] AS DOUBLE)) / 3600, 1) AS hours
+FROM system.access.audit
+WHERE service_name = 'notebook' AND action_name = 'runCommand'
+  AND request_params['clusterId'] = '{{ f.objeto_id }}' AND event_date >= current_date() - 30
+GROUP BY ALL ORDER BY hours DESC
+```
+{% endblock %}
+{% block validar %}
+- SQL commands should move to the warehouse and the cluster should stay off longer (or be smaller):
+
+```sql
+SELECT usage_date, billing_origin_product, round(sum(usage_quantity), 1) AS dbu
+FROM system.billing.usage
+WHERE (usage_metadata.cluster_id = '{{ f.objeto_id }}' OR usage_metadata.warehouse_id = '<warehouse_id>')
+  AND usage_date >= current_date() - 14
+GROUP BY ALL ORDER BY usage_date
+```
+{% endblock %}
+{% block desfazer %}
+- Users attach their notebooks to cluster `{{ f.objeto_nome }}` again; stop or delete the warehouse if it goes unused.
+{% endblock %}

@@ -1,0 +1,48 @@
+{% extends "_base.md.j2" %}
+{% block mudar %}
+{% if x.diagnostico == "superdimensionado" %}
+- **Field:** size of warehouse `{{ f.objeto_nome }}` from **{{ ev.tamanho }}** to **{{ ev.tamanho_proposto }}** (one size down halves the DBU/h).
+- **Range:** from zero to {{ cfg.moeda }} {{ ev.economia_max_mensal }}/month; central point {{ econ }} (duration may grow on the smaller size).
+{% else %}
+- **Diagnosis:** undersized. Queue (> 1 s) on {{ ev.pct_com_fila }}% and spill on {{ ev.pct_com_spill }}% of queries. It is a performance gain: cost goes up and response time goes down.
+- **Adjustment:** queue is concurrency → raise `max_num_clusters` (today {{ ev.max_clusters }}); spill is memory → raise the size.
+{% endif %}
+- **Evidence:** {{ ev.consultas }} queries, p95 of {{ ev.p95_duracao }} s, p95 queue of {{ ev.p95_fila }} s.
+{% endblock %}
+{% block antes %}
+- **Users:** tell whoever uses the warehouse (dashboards, Genie, scheduled queries): the change applies immediately and running queries are not dropped.
+- **As code:** if the warehouse comes from Terraform or a bundle, change it in the repository.
+- **Required permission:** "Can manage" (CAN_MANAGE) on the warehouse.
+{% endblock %}
+{% block como %}
+**In the UI:** SQL Warehouses → `{{ f.objeto_nome }}` → **Edit** → *Cluster size*{% if x.diagnostico != "superdimensionado" %} and *Scaling (max)*{% endif %} → **Save**.
+
+**With the CLI:**
+
+```bash
+databricks warehouses get {{ f.objeto_id }} > warehouse-before.json
+{% if x.diagnostico == "superdimensionado" %}
+databricks warehouses edit {{ f.objeto_id }} --json '{"cluster_size": "<{{ ev.tamanho_proposto }} as spelled in the UI, e.g. Medium>"}'
+{% else %}
+databricks warehouses edit {{ f.objeto_id }} --json '{"max_num_clusters": <current maximum + 1 or 2>}'
+{% endif %}
+```
+
+**Before and after (p95, queue and spill per day):**
+
+```sql
+SELECT date(start_time) AS day, count(*) AS queries,
+       round(percentile(total_duration_ms, 0.95) / 1000, 1) AS p95_s,
+       round(100 * avg(CASE WHEN waiting_at_capacity_duration_ms > 1000 THEN 1 ELSE 0 END), 1) AS pct_queue,
+       round(100 * avg(CASE WHEN spilled_local_bytes > 0 THEN 1 ELSE 0 END), 2) AS pct_spill
+FROM system.query.history
+WHERE compute.warehouse_id = '{{ f.objeto_id }}' AND start_time >= current_date() - 30
+GROUP BY 1 ORDER BY 1 DESC
+```
+{% endblock %}
+{% block validar %}
+- One week later: {% if x.diagnostico == "superdimensionado" %}similar p95 and lower daily cost{% else %}queue and spill close to zero and lower p95{% endif %}.
+{% endblock %}
+{% block desfazer %}
+- Restore the size or the maximum clusters from `warehouse-before.json`.
+{% endblock %}

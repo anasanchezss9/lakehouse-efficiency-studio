@@ -1,0 +1,24 @@
+resources:
+  apps:
+    lakehouse_efficiency_studio:
+      name: ${var.app_name}
+      description: "Lakehouse Efficiency Studio: custo, performance, governança e engenharia do ambiente, com correção guiada ou automática."
+      source_code_path: ../app
+      # Sem user_api_scopes: o app não pede nenhum escopo de dados da pessoa. Os escopos de
+      # identidade (iam.current-user:read, iam.access-control:read) são padrão e não podem ser
+      # declarados no bundle. Leitura e execução usam service principals (SP do app = leitor;
+      # sp-les-executor = executor); os grupos da pessoa vêm do SCIM.
+      resources:
+        - name: sql-warehouse
+          sql_warehouse:
+            id: ${var.warehouse_id}
+            permission: CAN_USE
+        - name: llm
+          serving_endpoint:
+            name: ${var.llm_endpoint}
+            permission: CAN_QUERY
+        - name: executor-secret
+          secret:
+            scope: ${var.executor_secret_scope}
+            key: ${var.executor_secret_key}
+            permission: READ

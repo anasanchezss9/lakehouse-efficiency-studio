@@ -1,0 +1,42 @@
+{% extends "_base.md.j2" %}
+{% block mudar %}
+- **Mudança:** as execuções vêm do **{{ orq }}** (`SUBMIT_RUN`) e rodam no cluster all-purpose `{{ f.objeto_nome }}` já ligado. A correção é no código do DAG, não no Databricks.
+- **Evidência:** {{ ev.execucoes_externas }} execuções de {{ ev.dags_externos }} DAG(s) no período.
+{% if x.exemplos_dags %}
+- **DAGs / run_name normalizado:** {{ x.exemplos_dags | join(", ") }}
+{% endif %}
+{% endblock %}
+{% block antes %}
+- **Dono:** o time que mantém os DAGs no {{ orq }}. O app não altera o orquestrador.
+- **Duas opções:** (a) o operador do {{ orq }} passa a criar um **job cluster** por execução; (b) melhor: criar o job no Databricks (Lakeflow Jobs, por bundle) e o DAG só dispara o job com `run_now`.
+{% endblock %}
+{% block como %}
+**Opção (b), no DAG (exemplo Airflow):**
+
+```python
+# antes: DatabricksSubmitRunOperator(existing_cluster_id="{{ f.objeto_id }}", notebook_task={...})
+from airflow.providers.databricks.operators.databricks import DatabricksRunNowOperator
+
+carga = DatabricksRunNowOperator(
+    task_id="carga",
+    databricks_conn_id="databricks_default",
+    job_id="<id do job criado pelo bundle>",   # job com job compute ou serverless
+)
+```
+
+**Opção (a), mantendo o submit:** troque `existing_cluster_id` por `new_cluster` (ou `job_cluster_key` + `job_clusters`) no payload do operador.
+{% endblock %}
+{% block validar %}
+- As execuções `SUBMIT_RUN` deixam de usar o cluster:
+
+```sql
+SELECT r.run_name, t.compute_ids, r.period_start_time
+FROM system.lakeflow.job_run_timeline r
+JOIN system.lakeflow.job_task_run_timeline t ON t.workspace_id = r.workspace_id AND t.job_run_id = r.run_id
+WHERE r.run_type = 'SUBMIT_RUN' AND array_contains(t.compute_ids, '{{ f.objeto_id }}')
+  AND r.period_start_time >= current_date() - 2
+```
+{% endblock %}
+{% block desfazer %}
+- Reverta o commit do DAG no repositório do {{ orq }}.
+{% endblock %}

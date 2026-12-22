@@ -1,0 +1,46 @@
+{% extends "_base.md.j2" %}
+{% block mudar %}
+- **Mudança:** acrescentar a tag `{{ tag }}=<área dona>` (valores aceitos: {{ tag_valores }}). As outras tags ficam como estão.
+{% endblock %}
+{% block antes %}
+- **Defina a área dona** com o time de FinOps antes de aplicar.
+- **Gerenciado como código?** Se o recurso vem de bundle ou Terraform, aplique a tag no repositório.
+- **Permissão necessária:** "Pode gerenciar" (CAN_MANAGE) no {{ f.objeto_tipo }}.
+{% endblock %}
+{% block como %}
+{% if f.objeto_tipo == "cluster" %}
+**Pela interface:** Compute → `{{ f.objeto_nome }}` → **Edit** → *Advanced* → *Tags* → `{{ tag }}` = `<área>`.
+
+**Pela CLI:**
+
+```bash
+databricks api post /api/2.1/clusters/update --json '{"cluster_id": "{{ f.objeto_id }}", "update_mask": "custom_tags", "cluster": {"custom_tags": {"{{ tag }}": "<área>"}}}'
+```
+(Inclua no JSON as tags que o cluster já tem: `update_mask` troca o mapa inteiro.)
+{% else %}
+**Pela interface:** Jobs & Pipelines → `{{ f.objeto_nome }}` → *Job details* → *Tags* → **Add tag** `{{ tag }}` = `<área>`.
+
+**Pela CLI:**
+
+```bash
+databricks jobs update --json '{"job_id": {{ f.objeto_id }}, "new_settings": {"tags": {"{{ tag }}": "<área>"}}}'
+```
+(Inclua no JSON as tags que o job já tem: o campo `tags` é substituído inteiro.)
+{% endif %}
+
+**No código:** acrescente `{{ tag }}: <área>` em `tags` (bundle) ou `custom_tags` / `tags` (Terraform).
+{% endblock %}
+{% block validar %}
+- A partir das próximas execuções, o billing traz a tag:
+
+```sql
+SELECT usage_date, custom_tags['{{ tag }}'] AS area, sum(usage_quantity) AS dbus
+FROM system.billing.usage
+WHERE usage_date >= current_date() - 3
+  AND (usage_metadata.cluster_id = '{{ f.objeto_id }}' OR usage_metadata.job_id = '{{ f.objeto_id }}')
+GROUP BY ALL
+```
+{% endblock %}
+{% block desfazer %}
+- Remova a tag `{{ tag }}` pela interface ou reaplique o mapa de tags anterior.
+{% endblock %}

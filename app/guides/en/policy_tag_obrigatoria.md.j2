@@ -1,0 +1,32 @@
+{% extends "_base.md.j2" %}
+{% block mudar %}
+- **Proposed change:** make the `{{ tag }}` tag mandatory on all new compute, with a **compute policy** and a **budget policy** (serverless).
+- **Situation:** {{ ev.pct_sem_tag }}% of the workspace's spend has no tag.
+{% endblock %}
+{% block antes %}
+- Requires a workspace admin; affects every user of the policy. Communicate first.
+- Allowed values: {{ tag_valores }}.
+{% endblock %}
+{% block como %}
+**Compute policy (excerpt):**
+
+```json
+{
+  "custom_tags.{{ tag }}": {"type": "allowlist", "values": [{{ cfg.tag_chargeback.valores | map("tojson") | join(", ") }}]}
+}
+```
+
+**Serverless:** Settings → *Compute* → *Serverless budget policies* → create one policy per area with the `{{ tag }}` tag and assign it to groups.
+
+**Existing resources:** use each resource's "no tag" finding (C10) to tag them one by one.
+{% endblock %}
+{% block validar %}
+```sql
+SELECT round(100 * sum(CASE WHEN custom_tags['{{ tag }}'] IS NULL THEN usage_quantity END) / sum(usage_quantity), 1) AS pct_untagged
+FROM system.billing.usage
+WHERE usage_date >= current_date() - 7 AND workspace_id = '{{ f.workspace_id }}'
+```
+{% endblock %}
+{% block desfazer %}
+- Remove the rule from the policy or restore the previous policy version.
+{% endblock %}

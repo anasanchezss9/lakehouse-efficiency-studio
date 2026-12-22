@@ -1,0 +1,41 @@
+{% extends "_base.md.j2" %}
+{% block mudar %}
+- **Change:** put guard-rails on job `{{ f.objeto_nome }}` and on self-service: a duration alert, a timeout and a compute policy that caps cluster size.
+- **Evidence:** {{ ev.execucoes }} runs, median {{ ev.horas_p50 }} h, max {{ ev.horas_max }} h, job cluster of up to {{ ev.workers_max }} workers; {{ ev.tarefas_sem_timeout }} task(s) without timeout.
+- **Cost at risk:** {{ cfg.moeda }} {{ ev.custo_em_risco_mensal }} per month in the hours above normal (not guaranteed savings: it is what a guard-rail would have avoided).
+{% endblock %}
+{% block antes %}
+- **Agree with the owner ({{ ev.dono }})** on the normal duration and on what to do when it is exceeded: only warn (health rule) or stop (timeout).
+- **A health rule only notifies**, it does not kill the run (low risk). **A timeout stops the run** (medium risk: it can cut a legitimate slower run).
+{% endblock %}
+{% block como %}
+**1. Duration alert and timeout on the job** (`jobs/update`, bundle or UI *Job details → Duration threshold / Timeout*):
+
+```json
+{{ x.job_json }}
+```
+
+**2. Compute policy for self-service** (worker cap, allowed node types and a mandatory area tag). Create it in *Compute → Policies* or with the API and grant `CAN_USE` to the area's group:
+
+```json
+{{ x.policy_json }}
+```
+
+**3. Budget per area:** see C36 (a budget policy per area with the `{{ tag }}` tag). Cutting spend when the budget is exceeded is not a native feature; combining it with an approved pause (C14) is {{ org }}'s decision.
+
+**Jobs without guard-rails in the workspace:**
+
+```sql
+SELECT job_id, name, creator_user_name, timeout_seconds, health_rules
+FROM system.lakeflow.jobs
+WHERE coalesce(timeout_seconds, 0) = 0 AND size(coalesce(health_rules, array())) = 0 AND delete_time IS NULL
+QUALIFY row_number() OVER (PARTITION BY workspace_id, job_id ORDER BY change_time DESC) = 1
+```
+{% endblock %}
+{% block validar %}
+- The job should show `timeout_seconds` and the `RUN_DURATION_SECONDS` rule in the next `system.lakeflow.jobs` snapshot; the finding goes away on the next scan.
+- On the next long run, the owner gets the duration-exceeded email.
+{% endblock %}
+{% block desfazer %}
+- Remove `health.rules` and set `timeout_seconds` back to 0 on the job; detach the policy from the group's clusters if it gets in the way.
+{% endblock %}

@@ -1,0 +1,44 @@
+{% extends "_base.md.j2" %}
+{% block mudar %}
+- **Campo:** `performance_target` de **PERFORMANCE_OPTIMIZED** para **STANDARD** no {{ "job" if f.objeto_tipo == "job" else "pipeline" }} `{{ f.objeto_nome }}`. Nada mais muda: tarefas, agendamento e resultados ficam iguais.
+- **Evidência:** {{ ev.execucoes }} execuções agendadas ({{ ev.trigger }}) em serverless no modo performance optimized; custo de {{ cfg.moeda }} {{ ev.custo_mensal }}/mês.
+- **Faixa:** de {{ cfg.moeda }} {{ ev.faixa_min_mensal }} a {{ cfg.moeda }} {{ ev.faixa_max_mensal }} por mês (ponto central {{ ev.economia_referencia }}%). A documentação diz que o standard consome menos DBU, sem número fixo: o valor só conta depois de medido.
+{% endblock %}
+{% block antes %}
+- **Prazo de partida:** no modo standard a execução espera de 4 a 6 minutos para começar. Confirme com o dono que o lote agendado não tem prazo de minutos (jobs com a tag de SLA da instalação ficam fora do automático).
+- **Como código:** se o job vem de Asset Bundle ou Terraform, mude no repositório; a próxima implantação desfaria uma mudança feita na interface.
+- **Permissão necessária:** "Pode gerenciar" (CAN_MANAGE) no job ou no pipeline.
+{% endblock %}
+{% block como %}
+**A/B antes de mudar:** rode uma execução em standard sem alterar o job e compare duração e custo com uma execução normal.
+
+```bash
+databricks jobs get {{ f.objeto_id }} > job-antes.json   # guarda o estado atual
+databricks jobs run-now --json '{"job_id": {{ f.objeto_id if f.objeto_tipo == "job" else "<job_id>" }}, "performance_target": "STANDARD"}'
+```
+
+```sql
+-- DBU por execução nos dois modos (o billing chega com algumas horas de atraso)
+SELECT usage_metadata.job_run_id, product_features.performance_target, round(sum(usage_quantity), 2) AS dbu
+FROM system.billing.usage
+WHERE usage_metadata.job_id = '{{ f.objeto_id }}' AND usage_date >= current_date() - 7
+GROUP BY ALL ORDER BY 1
+```
+
+**Mudar o job (um campo):**
+
+```bash
+databricks api post /api/2.2/jobs/update --json '{"job_id": {{ f.objeto_id if f.objeto_tipo == "job" else "<job_id>" }}, "new_settings": {"performance_target": "STANDARD"}}'
+```
+
+**Pipeline triggered:** Jobs & Pipelines → pipeline → **Settings** → *Performance optimized* desmarcado, ou `databricks pipelines update` com `"performance_target": "STANDARD"` nas configurações.
+
+**No bundle:** `performance_target: STANDARD` no recurso do job ou do pipeline, implantado pela esteira.
+{% endblock %}
+{% block validar %}
+- `databricks jobs get {{ f.objeto_id }}` deve mostrar `"performance_target": "STANDARD"`.
+- Nas próximas execuções, o DBU por execução deve cair dentro da faixa; se a duração passar do prazo do negócio, volte.
+{% endblock %}
+{% block desfazer %}
+- Volte `performance_target` para `PERFORMANCE_OPTIMIZED` com o mesmo comando (o estado anterior está em `job-antes.json`).
+{% endblock %}

@@ -1,0 +1,47 @@
+{% extends "_base.md.j2" %}
+{% block mudar %}
+- **Change:** move the production jobs off all-purpose cluster `{{ f.objeto_nome }}` onto **job compute** (a job cluster shared by the tasks) or **serverless**.
+- **Evidence:** {{ ev.jobs_distintos }} job(s), {{ ev.execucoes_jobs }} runs and {{ ev.horas_tarefa }} task hours in the period; {{ ev.fracao_atribuida }}% of the cluster's uptime.
+{% if x.exemplos_jobs %}
+- **Jobs:** {{ x.exemplos_jobs | join(", ") }}
+{% endif %}
+{% endblock %}
+{% block antes %}
+- **Test in staging** one job at a time; compare duration and cost over two or three runs.
+- **Libraries and init scripts** of the all-purpose cluster must move to the job cluster (or the serverless environment).
+- **Share a cluster across tasks:** use `job_clusters` + `job_cluster_key` instead of one cluster per task.
+{% endblock %}
+{% block como %}
+**In code (bundle), for each job:**
+
+```yaml
+resources:
+  jobs:
+    my_job:
+      job_clusters:
+        - job_cluster_key: main
+          new_cluster:
+            spark_version: 16.4.x-scala2.12
+            node_type_id: <current node type>
+            autoscale: {min_workers: 1, max_workers: <current max>}
+      tasks:
+        - task_key: task_1
+          job_cluster_key: main    # was existing_cluster_id: {{ f.objeto_id }}
+```
+
+**Serverless:** remove `existing_cluster_id` and `job_cluster_key` from notebook/Python tasks (the task then runs on serverless) and declare the `environment` with its dependencies.
+
+**In the UI:** Jobs & Pipelines → job → task → *Compute* → replace the existing cluster with a **New job cluster** or **Serverless**.
+{% endblock %}
+{% block validar %}
+- The next runs should show job compute or serverless `compute_ids`, no longer `{{ f.objeto_id }}`:
+
+```sql
+SELECT job_id, run_id, compute_ids, period_start_time
+FROM system.lakeflow.job_task_run_timeline
+WHERE array_contains(compute_ids, '{{ f.objeto_id }}') AND period_start_time >= current_date() - 2
+```
+{% endblock %}
+{% block desfazer %}
+- Put `existing_cluster_id: {{ f.objeto_id }}` back on the task and redeploy the bundle (or change it in the UI).
+{% endblock %}

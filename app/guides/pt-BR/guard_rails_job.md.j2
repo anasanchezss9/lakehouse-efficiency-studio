@@ -1,0 +1,41 @@
+{% extends "_base.md.j2" %}
+{% block mudar %}
+- **Mudança:** colocar guard-rails no job `{{ f.objeto_nome }}` e no autoatendimento: aviso de duração, timeout e uma compute policy que limita o tamanho do cluster.
+- **Evidência:** {{ ev.execucoes }} execuções, mediana de {{ ev.horas_p50 }} h, máxima de {{ ev.horas_max }} h, job cluster de até {{ ev.workers_max }} workers; {{ ev.tarefas_sem_timeout }} tarefa(s) sem timeout.
+- **Custo em risco:** {{ cfg.moeda }} {{ ev.custo_em_risco_mensal }} por mês nas horas acima do normal (não é economia garantida: é o que um guard-rail teria evitado).
+{% endblock %}
+{% block antes %}
+- **Combine com o dono ({{ ev.dono }})** a duração normal e o que fazer quando passar: só avisar (regra de saúde) ou parar (timeout).
+- **Regra de saúde só notifica**, não mata a execução (baixo risco). **Timeout para a execução** (risco médio: pode cortar uma execução legítima mais lenta).
+{% endblock %}
+{% block como %}
+**1. Aviso de duração e timeout no job** (`jobs/update`, bundle ou interface *Job details → Duration threshold / Timeout*):
+
+```json
+{{ x.job_json }}
+```
+
+**2. Compute policy para o autoatendimento** (limite de workers, tipos de nó permitidos e tag de área obrigatória). Crie em *Compute → Policies* ou pela API e dê `CAN_USE` ao grupo da área:
+
+```json
+{{ x.policy_json }}
+```
+
+**3. Orçamento por área:** veja o C36 (budget policy por área com a tag `{{ tag }}`). Cortar o gasto ao estourar não é recurso nativo; a combinação com pausa aprovada (C14) é decisão da {{ org }}.
+
+**Jobs sem guard-rail no workspace:**
+
+```sql
+SELECT job_id, name, creator_user_name, timeout_seconds, health_rules
+FROM system.lakeflow.jobs
+WHERE coalesce(timeout_seconds, 0) = 0 AND size(coalesce(health_rules, array())) = 0 AND delete_time IS NULL
+QUALIFY row_number() OVER (PARTITION BY workspace_id, job_id ORDER BY change_time DESC) = 1
+```
+{% endblock %}
+{% block validar %}
+- O job deve aparecer com `timeout_seconds` e a regra `RUN_DURATION_SECONDS` na próxima foto de `system.lakeflow.jobs`; o achado sai no próximo scan.
+- Na próxima execução longa, o dono recebe o e-mail de duração excedida.
+{% endblock %}
+{% block desfazer %}
+- Remova `health.rules` e volte `timeout_seconds` a 0 no job; desassocie a policy dos clusters do grupo, se ela atrapalhar.
+{% endblock %}

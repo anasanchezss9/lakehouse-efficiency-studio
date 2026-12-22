@@ -1,0 +1,1057 @@
+{
+ "titulo": {
+  "pt-BR": "Como este app funciona",
+  "en": "How this app works"
+ },
+ "introducao": [
+  {
+   "pt-BR": "O Lakehouse Efficiency Studio analisa o uso da plataforma Databricks da {organizacao} e aponta onde dá para gastar menos, rodar mais rápido e governar melhor. Ele lê dados de uso que a própria Databricks já registra, mostra cada oportunidade com o valor estimado e, quando você quiser, aplica a correção. Nada é alterado sem a sua revisão e aprovação, e tudo fica registrado.",
+   "en": "Lakehouse Efficiency Studio analyzes how {organizacao} uses the Databricks platform and points out where to spend less, run faster and govern better. It reads usage data that Databricks already records, shows each opportunity with its estimated value and, when you want, applies the fix. Nothing changes without your review and approval, and everything is recorded."
+  },
+  {
+   "pt-BR": "O app é instalado e operado pelo time de plataforma da {organizacao}, dentro da conta Databricks da {organizacao}. A Databricks não tem acesso a ele nem aos dados que ele lê, e nenhuma informação sai da sua conta.",
+   "en": "The app is installed and operated by {organizacao}'s platform team, inside {organizacao}'s Databricks account. Databricks has no access to it or to the data it reads, and no information leaves your account."
+  }
+ ],
+ "faixas": [
+  {
+   "id": "pessoas",
+   "nome": {
+    "pt-BR": "Pessoas",
+    "en": "People"
+   }
+  },
+  {
+   "id": "app",
+   "nome": {
+    "pt-BR": "App",
+    "en": "App"
+   }
+  },
+  {
+   "id": "execucao",
+   "nome": {
+    "pt-BR": "Execução",
+    "en": "Execution"
+   }
+  },
+  {
+   "id": "dados",
+   "nome": {
+    "pt-BR": "Dados e controle",
+    "en": "Data and control"
+   }
+  }
+ ],
+ "nos": [
+  {
+   "id": "time",
+   "faixa": "pessoas",
+   "linha": 1,
+   "icone": "users",
+   "nome": {
+    "pt-BR": "Time de plataforma",
+    "en": "Platform team"
+   },
+   "detalhe": {
+    "pt-BR": "grupo {grupo_usuarios} · SSO",
+    "en": "group {grupo_usuarios} · SSO"
+   },
+   "identidade": {
+    "pt-BR": "Seu login",
+    "en": "Your login"
+   },
+   "o_que_faz": {
+    "pt-BR": "Escolhe o escopo, lê os achados, escolhe o modo de correção e pede a mudança.",
+    "en": "Picks the scope, reads the findings, chooses the fix mode and requests the change."
+   },
+   "permissoes": {
+    "pt-BR": "Estar no grupo {grupo_usuarios}",
+    "en": "Be in group {grupo_usuarios}"
+   }
+  },
+  {
+   "id": "aprovador",
+   "faixa": "pessoas",
+   "linha": 2,
+   "icone": "user-check",
+   "nome": {
+    "pt-BR": "Aprovador",
+    "en": "Approver"
+   },
+   "detalhe": {
+    "pt-BR": "grupo {grupo_aprovadores}",
+    "en": "group {grupo_aprovadores}"
+   },
+   "identidade": {
+    "pt-BR": "Seu login",
+    "en": "Your login"
+   },
+   "o_que_faz": {
+    "pt-BR": "Aprova as mudanças que exigem duas pessoas. Precisa ser diferente de quem pediu.",
+    "en": "Approves changes that require two people. Must be someone other than the requester."
+   },
+   "permissoes": {
+    "pt-BR": "Estar no grupo {grupo_aprovadores}",
+    "en": "Be in group {grupo_aprovadores}"
+   }
+  },
+  {
+   "id": "app",
+   "faixa": "app",
+   "linha": 1,
+   "icone": "app-window",
+   "nome": {
+    "pt-BR": "Databricks App",
+    "en": "Databricks App"
+   },
+   "detalhe": {
+    "pt-BR": "FastAPI + React · no workspace {workspace_hub}",
+    "en": "FastAPI + React · in workspace {workspace_hub}"
+   },
+   "identidade": {
+    "pt-BR": "Acesso só para o grupo {grupo_usuarios}",
+    "en": "Access only for group {grupo_usuarios}"
+   },
+   "o_que_faz": {
+    "pt-BR": "A interface e o backend, hospedados no seu workspace, sem servidor externo. Roda as regras e decide os papéis no servidor.",
+    "en": "The interface and backend, hosted in your workspace with no external server. Runs the rules and checks roles on the server."
+   },
+   "permissoes": {
+    "pt-BR": "CAN_USE só para {grupo_usuarios}; nunca para todos os usuários",
+    "en": "CAN_USE only for {grupo_usuarios}; never for all users"
+   }
+  },
+  {
+   "id": "ia",
+   "faixa": "app",
+   "linha": 0,
+   "icone": "sparkles",
+   "nome": {
+    "pt-BR": "Camada de IA",
+    "en": "AI layer"
+   },
+   "detalhe": {
+    "pt-BR": "{endpoint_llm}",
+    "en": "{endpoint_llm}"
+   },
+   "identidade": {
+    "pt-BR": "Identidade de leitura",
+    "en": "Read identity"
+   },
+   "o_que_faz": {
+    "pt-BR": "Explica achados, propõe correções de uma lista fechada e escreve os guias de passo a passo; não tem acesso a dados de negócio nem permissão de escrita.",
+    "en": "Explains findings, proposes fixes from a closed list and writes the step-by-step guides; has no access to business data and no write permission."
+   },
+   "permissoes": {
+    "pt-BR": "CAN_QUERY no endpoint do modelo",
+    "en": "CAN_QUERY on the model endpoint"
+   }
+  },
+  {
+   "id": "motor",
+   "faixa": "app",
+   "linha": 2,
+   "icone": "wrench",
+   "nome": {
+    "pt-BR": "Motor de correções",
+    "en": "Fix engine"
+   },
+   "detalhe": {
+    "pt-BR": "catálogo fechado · dry-run · reversão",
+    "en": "closed catalog · dry-run · rollback"
+   },
+   "identidade": {
+    "pt-BR": "Identidade de execução",
+    "en": "Execution identity"
+   },
+   "o_que_faz": {
+    "pt-BR": "No modo automático: simula, aplica, confere e desfaz as correções aprovadas.",
+    "en": "In automatic mode: simulates, applies, verifies and rolls back approved fixes."
+   },
+   "permissoes": {
+    "pt-BR": "Usa a identidade de execução",
+    "en": "Uses the execution identity"
+   }
+  },
+  {
+   "id": "genie_code",
+   "faixa": "app",
+   "linha": 3,
+   "icone": "code",
+   "fase": 2,
+   "nome": {
+    "pt-BR": "Genie Code (próxima fase)",
+    "en": "Genie Code (next phase)"
+   },
+   "detalhe": {
+    "pt-BR": "prompt + skill · sem API pública",
+    "en": "prompt + skill · no public API"
+   },
+   "identidade": {
+    "pt-BR": "Seu login",
+    "en": "Your login"
+   },
+   "o_que_faz": {
+    "pt-BR": "Continua a correção no código dos notebooks, com você no comando.",
+    "en": "Continues the fix in the notebook code, with you in charge."
+   },
+   "permissoes": {
+    "pt-BR": "As suas",
+    "en": "Yours"
+   }
+  },
+  {
+   "id": "sp_leitor",
+   "faixa": "execucao",
+   "linha": 0,
+   "icone": "eye",
+   "nome": {
+    "pt-BR": "Identidade de leitura",
+    "en": "Read identity"
+   },
+   "detalhe": {
+    "pt-BR": "service principal do app",
+    "en": "the app's service principal"
+   },
+   "identidade": {
+    "pt-BR": "{sp_leitor}",
+    "en": "{sp_leitor}"
+   },
+   "o_que_faz": {
+    "pt-BR": "Lê os dados de uso e as configurações; grava só no schema do próprio app.",
+    "en": "Reads usage data and configurations; writes only to the app's own schema."
+   },
+   "permissoes": {
+    "pt-BR": "SELECT nas views de fontes; escrita só em {schema_app}",
+    "en": "SELECT on the source views; writes only to {schema_app}"
+   }
+  },
+  {
+   "id": "warehouse",
+   "faixa": "execucao",
+   "linha": 1,
+   "icone": "database",
+   "nome": {
+    "pt-BR": "SQL Warehouse",
+    "en": "SQL Warehouse"
+   },
+   "detalhe": {
+    "pt-BR": "{warehouse} · serverless",
+    "en": "{warehouse} · serverless"
+   },
+   "identidade": {
+    "pt-BR": "Leitura ou execução, conforme o caso",
+    "en": "Read or execution, as needed"
+   },
+   "o_que_faz": {
+    "pt-BR": "Executa as consultas de análise e, no modo automático, os comandos de catálogo aprovados.",
+    "en": "Runs the analysis queries and, in automatic mode, the approved catalog commands."
+   },
+   "permissoes": {
+    "pt-BR": "CAN_USE",
+    "en": "CAN_USE"
+   }
+  },
+  {
+   "id": "sp_executor",
+   "faixa": "execucao",
+   "linha": 2,
+   "icone": "key-round",
+   "nome": {
+    "pt-BR": "Identidade de execução",
+    "en": "Execution identity"
+   },
+   "detalhe": {
+    "pt-BR": "{sp_executor} · sem admin",
+    "en": "{sp_executor} · not admin"
+   },
+   "identidade": {
+    "pt-BR": "Service principal dedicado",
+    "en": "Dedicated service principal"
+   },
+   "o_que_faz": {
+    "pt-BR": "Altera configurações de clusters, jobs, pipelines, warehouses e tabelas, somente após aprovação no modo automático.",
+    "en": "Changes cluster, job, pipeline, warehouse and table settings, only after approval in automatic mode."
+   },
+   "permissoes": {
+    "pt-BR": "Pode gerenciar só nos objetos aprovados",
+    "en": "Can manage only the approved objects"
+   }
+  },
+  {
+   "id": "workspaces",
+   "faixa": "execucao",
+   "linha": 3,
+   "icone": "layers",
+   "nome": {
+    "pt-BR": "Workspaces A, B, C",
+    "en": "Workspaces A, B, C"
+   },
+   "detalhe": {
+    "pt-BR": "{n_workspaces} no escopo",
+    "en": "{n_workspaces} in scope"
+   },
+   "identidade": {
+    "pt-BR": "Execução configurada em {workspaces_executor}",
+    "en": "Execution configured in {workspaces_executor}"
+   },
+   "o_que_faz": {
+    "pt-BR": "Clusters, jobs, pipelines e warehouses analisados e, no modo automático, ajustados.",
+    "en": "Clusters, jobs, pipelines and warehouses that are analyzed and, in automatic mode, adjusted."
+   },
+   "permissoes": {
+    "pt-BR": "Identidade de execução como usuária comum",
+    "en": "Execution identity as a regular user"
+   }
+  },
+  {
+   "id": "system_tables",
+   "faixa": "dados",
+   "linha": 1,
+   "icone": "table",
+   "nome": {
+    "pt-BR": "System tables",
+    "en": "System tables"
+   },
+   "detalhe": {
+    "pt-BR": "custo · compute · jobs · linhagem",
+    "en": "cost · compute · jobs · lineage"
+   },
+   "identidade": {
+    "pt-BR": "Lidas pela identidade de leitura",
+    "en": "Read by the read identity"
+   },
+   "o_que_faz": {
+    "pt-BR": "Dados de uso que a Databricks registra automaticamente: custos, clusters, jobs, pipelines, queries, linhagem e auditoria.",
+    "en": "Usage data Databricks records automatically: costs, clusters, jobs, pipelines, queries, lineage and audit."
+   },
+   "permissoes": {
+    "pt-BR": "Só pelas views da camada de fontes",
+    "en": "Only through the source-layer views"
+   }
+  },
+  {
+   "id": "uc",
+   "faixa": "dados",
+   "linha": 2,
+   "icone": "library",
+   "nome": {
+    "pt-BR": "Unity Catalog",
+    "en": "Unity Catalog"
+   },
+   "detalhe": {
+    "pt-BR": "tags · comentários · otimização preditiva",
+    "en": "tags · comments · predictive optimization"
+   },
+   "identidade": {
+    "pt-BR": "Identidade de execução",
+    "en": "Execution identity"
+   },
+   "o_que_faz": {
+    "pt-BR": "Recebe as tags, comentários e a otimização preditiva aprovados.",
+    "en": "Receives the approved tags, comments and predictive optimization."
+   },
+   "permissoes": {
+    "pt-BR": "MODIFY nos schemas e tabelas alvo",
+    "en": "MODIFY on the target schemas and tables"
+   }
+  },
+  {
+   "id": "auditoria",
+   "faixa": "dados",
+   "linha": 0,
+   "icone": "scroll-text",
+   "nome": {
+    "pt-BR": "Trilha de auditoria",
+    "en": "Audit trail"
+   },
+   "detalhe": {
+    "pt-BR": "Delta em {schema_app}",
+    "en": "Delta in {schema_app}"
+   },
+   "identidade": {
+    "pt-BR": "Identidade de leitura (grava no schema do app)",
+    "en": "Read identity (writes to the app schema)"
+   },
+   "o_que_faz": {
+    "pt-BR": "Guarda o antes e o depois, quem pediu, quem aprovou, quem executou e o resultado; também os guias gerados.",
+    "en": "Keeps the before and after, who requested, who approved, who executed and the result; also the generated guides."
+   },
+   "permissoes": {
+    "pt-BR": "Escrita só pelo app",
+    "en": "Written only by the app"
+   }
+  },
+  {
+   "id": "audit_log",
+   "faixa": "dados",
+   "linha": 3,
+   "icone": "shield-check",
+   "nome": {
+    "pt-BR": "Log de auditoria da Databricks",
+    "en": "Databricks audit log"
+   },
+   "detalhe": {
+    "pt-BR": "system.access.audit · change_id",
+    "en": "system.access.audit · change_id"
+   },
+   "identidade": {
+    "pt-BR": "Registrado pela plataforma",
+    "en": "Recorded by the platform"
+   },
+   "o_que_faz": {
+    "pt-BR": "Registra cada chamada da identidade de execução, com o change_id que liga o evento à pessoa que pediu e à que aprovou.",
+    "en": "Records every call by the execution identity, with the change_id that links it to who requested and who approved."
+   },
+   "permissoes": {
+    "pt-BR": "Somente leitura",
+    "en": "Read only"
+   }
+  }
+ ],
+ "ligacoes": [
+  {
+   "id": "e_entrar",
+   "de": "time",
+   "para": "app",
+   "modo": "leitura",
+   "rotulo": {
+    "pt-BR": "abre com SSO",
+    "en": "opens with SSO"
+   }
+  },
+  {
+   "id": "e_aprovar",
+   "de": "aprovador",
+   "para": "app",
+   "modo": "correcao",
+   "rotulo": {
+    "pt-BR": "aprova (2 pessoas)",
+    "en": "approves (2 people)"
+   }
+  },
+  {
+   "id": "e_ler",
+   "de": "app",
+   "para": "sp_leitor",
+   "modo": "leitura",
+   "rotulo": {
+    "pt-BR": "lê com a identidade de leitura",
+    "en": "reads with the read identity"
+   }
+  },
+  {
+   "id": "e_consulta",
+   "de": "sp_leitor",
+   "para": "warehouse",
+   "modo": "leitura",
+   "rotulo": {
+    "pt-BR": "consultas",
+    "en": "queries"
+   }
+  },
+  {
+   "id": "e_system",
+   "de": "warehouse",
+   "para": "system_tables",
+   "modo": "leitura",
+   "rotulo": {
+    "pt-BR": "custo, jobs, linhagem",
+    "en": "cost, jobs, lineage"
+   }
+  },
+  {
+   "id": "e_snapshot",
+   "de": "sp_leitor",
+   "para": "auditoria",
+   "modo": "leitura",
+   "rotulo": {
+    "pt-BR": "grava snapshots e guias",
+    "en": "stores snapshots and guides"
+   }
+  },
+  {
+   "id": "e_ia",
+   "de": "app",
+   "para": "ia",
+   "modo": "leitura",
+   "rotulo": {
+    "pt-BR": "só metadados e métricas",
+    "en": "metadata and metrics only"
+   }
+  },
+  {
+   "id": "e_modo",
+   "de": "app",
+   "para": "motor",
+   "modo": "correcao",
+   "rotulo": {
+    "pt-BR": "você escolhe o modo",
+    "en": "you choose the mode"
+   }
+  },
+  {
+   "id": "e_exec",
+   "de": "motor",
+   "para": "sp_executor",
+   "modo": "correcao",
+   "rotulo": {
+    "pt-BR": "aplica após aprovação",
+    "en": "applies after approval"
+   }
+  },
+  {
+   "id": "e_apis",
+   "de": "sp_executor",
+   "para": "workspaces",
+   "modo": "correcao",
+   "rotulo": {
+    "pt-BR": "APIs de cluster e job",
+    "en": "cluster and job APIs"
+   }
+  },
+  {
+   "id": "e_uc",
+   "de": "sp_executor",
+   "para": "uc",
+   "modo": "correcao",
+   "rotulo": {
+    "pt-BR": "tags e comentários",
+    "en": "tags and comments"
+   }
+  },
+  {
+   "id": "e_audit",
+   "de": "motor",
+   "para": "auditoria",
+   "modo": "correcao",
+   "rotulo": {
+    "pt-BR": "antes, depois e quem",
+    "en": "before, after and who"
+   }
+  },
+  {
+   "id": "e_eventos",
+   "de": "workspaces",
+   "para": "audit_log",
+   "modo": "correcao",
+   "tracejada": true,
+   "rotulo": {
+    "pt-BR": "eventos com change_id",
+    "en": "events with change_id"
+   }
+  },
+  {
+   "id": "e_genie",
+   "de": "app",
+   "para": "genie_code",
+   "modo": "correcao",
+   "tracejada": true,
+   "rotulo": {
+    "pt-BR": "fase 2",
+    "en": "phase 2"
+   }
+  }
+ ],
+ "passos": [
+  {
+   "id": "p1",
+   "titulo": {
+    "pt-BR": "Só quem tem permissão entra",
+    "en": "Only authorized people get in"
+   },
+   "texto": {
+    "pt-BR": "O app roda dentro do workspace {workspace_hub} da {organizacao}. Apenas as pessoas do grupo {grupo_usuarios} conseguem abri-lo, com o login corporativo. O app registra quem você é em cada pedido e em cada aprovação.",
+    "en": "The app runs inside {organizacao}'s {workspace_hub} workspace. Only people in group {grupo_usuarios} can open it, with the corporate login. The app records who you are on every request and every approval."
+   },
+   "nos": [
+    "time",
+    "app"
+   ],
+   "ligacoes": [
+    "e_entrar"
+   ]
+  },
+  {
+   "id": "p2",
+   "titulo": {
+    "pt-BR": "Você escolhe o que analisar",
+    "en": "You choose what to analyze"
+   },
+   "texto": {
+    "pt-BR": "Um workspace, vários ou todos os da região {regiao}. Neste momento: {n_workspaces} workspaces no escopo.",
+    "en": "One workspace, several or all of those in region {regiao}. Right now: {n_workspaces} workspaces in scope."
+   },
+   "nos": [
+    "time",
+    "app",
+    "workspaces"
+   ],
+   "ligacoes": [
+    "e_entrar"
+   ]
+  },
+  {
+   "id": "p3",
+   "titulo": {
+    "pt-BR": "O app lê os dados de uso da plataforma",
+    "en": "The app reads the platform usage data"
+   },
+   "texto": {
+    "pt-BR": "As consultas rodam no SQL Warehouse {warehouse} com uma identidade técnica só de leitura, sobre as system tables: custo e consumo, configuração e uso dos clusters, execuções de jobs e pipelines, histórico de queries e a linhagem das tabelas (quem escreve e quem lê cada uma). Essa identidade enxerga todos os workspaces analisados; por isso o acesso ao app é restrito. Nenhum dado de negócio sai do ambiente.",
+    "en": "Queries run on SQL Warehouse {warehouse} with a read-only technical identity, over the system tables: cost and consumption, cluster configuration and usage, job and pipeline runs, query history and table lineage (who writes and who reads each table). This identity sees every analyzed workspace; that is why access to the app is restricted. No business data leaves the environment."
+   },
+   "nos": [
+    "app",
+    "sp_leitor",
+    "warehouse",
+    "system_tables"
+   ],
+   "ligacoes": [
+    "e_ler",
+    "e_consulta",
+    "e_system"
+   ]
+  },
+  {
+   "id": "p4",
+   "titulo": {
+    "pt-BR": "Regras objetivas encontram e calculam as oportunidades",
+    "en": "Objective rules find and size the opportunities"
+   },
+   "texto": {
+    "pt-BR": "Cada achado vem com o objeto envolvido, a evidência, a economia mensal estimada e o grau de confiança. A estimativa é conservadora e usa o preço da tabela de preços com o desconto do contrato. Isso inclui os jobs candidatos a migrar para Spark Declarative Pipelines, comparando com e sem a migração, em faixa, e recomendando um piloto medido antes de decidir.",
+    "en": "Each finding comes with the object involved, the evidence, the estimated monthly savings and the confidence level. The estimate is conservative and uses list prices with the contract discount. This includes jobs that are candidates to move to Spark Declarative Pipelines, comparing with and without the migration, as a range, and recommending a measured pilot before deciding."
+   },
+   "nos": [
+    "app",
+    "sp_leitor",
+    "auditoria"
+   ],
+   "ligacoes": [
+    "e_snapshot"
+   ]
+  },
+  {
+   "id": "p5",
+   "titulo": {
+    "pt-BR": "A IA explica e sugere o caminho",
+    "en": "AI explains and suggests the path"
+   },
+   "texto": {
+    "pt-BR": "Um modelo de linguagem hospedado na Databricks ({endpoint_llm}) recebe apenas metadados e métricas, como nomes de jobs, configurações e custos, nunca linhas das suas tabelas. Ele explica o achado em linguagem de negócio, aponta riscos e o que validar com as áreas, e escolhe uma correção de uma lista fechada. A IA não executa nada.",
+    "en": "A language model hosted on Databricks ({endpoint_llm}) receives only metadata and metrics, such as job names, configurations and costs, never rows from your tables. It explains the finding in business language, points out risks and what to validate with the business, and picks a fix from a closed list. The AI executes nothing."
+   },
+   "nos": [
+    "app",
+    "ia"
+   ],
+   "ligacoes": [
+    "e_ia"
+   ]
+  },
+  {
+   "id": "p6a",
+   "titulo": {
+    "pt-BR": "Você escolhe como corrigir: passo a passo",
+    "en": "You choose how to fix: step by step"
+   },
+   "texto": {
+    "pt-BR": "O app escreve um guia para o seu time fazer a mudança, pela interface, por SQL, pela linha de comando ou no código (bundle, Terraform, DAG do orquestrador), com como validar e como desfazer. Nada é alterado pelo app.",
+    "en": "The app writes a guide for your team to make the change, through the UI, SQL, the command line or in code (bundle, Terraform, orchestrator DAG), with how to validate and how to roll back. The app changes nothing."
+   },
+   "nos": [
+    "time",
+    "app",
+    "ia",
+    "auditoria"
+   ],
+   "ligacoes": [
+    "e_entrar",
+    "e_ia",
+    "e_snapshot"
+   ]
+  },
+  {
+   "id": "p6b",
+   "titulo": {
+    "pt-BR": "Você escolhe como corrigir: aplicar automaticamente",
+    "en": "You choose how to fix: apply automatically"
+   },
+   "texto": {
+    "pt-BR": "Disponível só para as correções do catálogo fechado que o time de plataforma habilitou: as de baixo risco e, com aprovação obrigatória, as de risco médio (migrar para job compute, ligar Photon). O app mostra antes o estado atual, o proposto, o que será afetado e como desfazer; você confirma, e o que exige aprovação vai para o grupo {grupo_aprovadores}.",
+    "en": "Available only for the closed-catalog fixes the platform team enabled: low-risk ones and, with mandatory approval, medium-risk ones (move to job compute, turn on Photon). The app first shows the current state, the proposed one, what will be affected and how to roll back; you confirm, and whatever needs approval goes to group {grupo_aprovadores}."
+   },
+   "nos": [
+    "time",
+    "aprovador",
+    "app",
+    "motor"
+   ],
+   "ligacoes": [
+    "e_entrar",
+    "e_aprovar",
+    "e_modo"
+   ]
+  },
+  {
+   "id": "p7",
+   "titulo": {
+    "pt-BR": "No modo automático, o app aplica e registra",
+    "en": "In automatic mode, the app applies and records"
+   },
+   "texto": {
+    "pt-BR": "Uma identidade técnica de execução, separada da de leitura, aplica a correção um comando por vez, confere o resultado e registra tudo na trilha de auditoria do app e no log de auditoria da Databricks. O botão \"Reverter\" volta a configuração anterior.",
+    "en": "A technical execution identity, separate from the read one, applies the fix one command at a time, verifies the result and records everything in the app's audit trail and in the Databricks audit log. The \"Roll back\" button restores the previous configuration."
+   },
+   "nos": [
+    "motor",
+    "sp_executor",
+    "workspaces",
+    "uc",
+    "auditoria",
+    "audit_log"
+   ],
+   "ligacoes": [
+    "e_exec",
+    "e_apis",
+    "e_uc",
+    "e_audit",
+    "e_eventos"
+   ]
+  }
+ ],
+ "trilhas": [
+  {
+   "id": "leitura",
+   "nome": {
+    "pt-BR": "Leitura",
+    "en": "Reading"
+   },
+   "passos": [
+    "p1",
+    "p2",
+    "p3",
+    "p4",
+    "p5"
+   ]
+  },
+  {
+   "id": "passo",
+   "nome": {
+    "pt-BR": "Correção passo a passo",
+    "en": "Step-by-step fix"
+   },
+   "passos": [
+    "p1",
+    "p2",
+    "p3",
+    "p4",
+    "p5",
+    "p6a"
+   ]
+  },
+  {
+   "id": "auto",
+   "nome": {
+    "pt-BR": "Correção automática",
+    "en": "Automatic fix"
+   },
+   "passos": [
+    "p1",
+    "p2",
+    "p3",
+    "p4",
+    "p5",
+    "p6b",
+    "p7"
+   ]
+  }
+ ],
+ "identidades": {
+  "titulo": {
+   "pt-BR": "Duas identidades técnicas, separadas de propósito",
+   "en": "Two technical identities, separated on purpose"
+  },
+  "texto": {
+   "pt-BR": "A identidade de leitura enxerga o uso de toda a plataforma, mas não consegue alterar nada. A identidade de execução só é usada depois de uma aprovação registrada, só nos workspaces e objetos que o time de plataforma da {organizacao} escolheu, e não é administradora. Se o modo automático for desligado, a identidade de execução deixa de ser usada e o app continua funcionando com diagnóstico e passo a passo.",
+   "en": "The read identity sees usage across the whole platform but cannot change anything. The execution identity is used only after a recorded approval, only in the workspaces and objects {organizacao}'s platform team chose, and it is not an administrator. If automatic mode is turned off, the execution identity is no longer used and the app keeps working with diagnosis and step-by-step guides."
+  }
+ },
+ "permissoes": {
+  "titulo": {
+   "pt-BR": "Permissões necessárias",
+   "en": "Required permissions"
+  },
+  "linhas": [
+   {
+    "quem": {
+     "pt-BR": "Você",
+     "en": "You"
+    },
+    "precisa": {
+     "pt-BR": "Estar no grupo {grupo_usuarios}; para aprovar, também no grupo {grupo_aprovadores}. Não precisa de acesso às system tables.",
+     "en": "Be in group {grupo_usuarios}; to approve, also in group {grupo_aprovadores}. No access to system tables needed."
+    }
+   },
+   {
+    "quem": {
+     "pt-BR": "Identidade de leitura",
+     "en": "Read identity"
+    },
+    "precisa": {
+     "pt-BR": "Leitura dos dados de uso (system tables) e das configurações dos workspaces analisados; usar o warehouse e o modelo de linguagem; gravar no schema próprio do app ({schema_app}).",
+     "en": "Read the usage data (system tables) and the configuration of the analyzed workspaces; use the warehouse and the language model; write to the app's own schema ({schema_app})."
+    }
+   },
+   {
+    "quem": {
+     "pt-BR": "Identidade de execução",
+     "en": "Execution identity"
+    },
+    "precisa": {
+     "pt-BR": "Ser usuária (não administradora) dos workspaces escolhidos e ter \"Pode gerenciar\" apenas nos clusters, jobs e pipelines aprovados, além de permissão de modificar as tabelas e schemas que receberão tags ou otimização preditiva.",
+     "en": "Be a regular (non-admin) user of the chosen workspaces with \"Can manage\" only on the approved clusters, jobs and pipelines, plus permission to modify the tables and schemas that will get tags or predictive optimization."
+    }
+   }
+  ]
+ },
+ "altera": {
+  "titulo": {
+   "pt-BR": "O que o app pode alterar, no modo automático e com a sua aprovação",
+   "en": "What the app can change, in automatic mode and with your approval"
+  },
+  "itens": [
+   {
+    "acao": "definir_auto_termination",
+    "pt-BR": "Tempo de desligamento automático de clusters interativos.",
+    "en": "Auto-termination time of interactive clusters."
+   },
+   {
+    "acao": "auto_stop_warehouse",
+    "pt-BR": "Tempo de pausa automática de SQL Warehouses.",
+    "en": "Auto-stop time of SQL Warehouses."
+   },
+   {
+    "acao": "aplicar_tag",
+    "pt-BR": "Tags de centro de custo e área em clusters, jobs e pipelines.",
+    "en": "Cost center and area tags on clusters, jobs and pipelines."
+   },
+   {
+    "acao": "quarentena_tabela",
+    "pt-BR": "Tag e comentário de \"quarentena\" em tabelas sem leitura.",
+    "en": "\"Quarantine\" tag and comment on tables with no reads."
+   },
+   {
+    "acao": "predictive_optimization",
+    "pt-BR": "Otimização preditiva de tabelas num schema.",
+    "en": "Predictive optimization of tables in a schema."
+   },
+   {
+    "acao": "pausar_job",
+    "pt-BR": "Pausa do agendamento de jobs que falharam em todas as execuções dos últimos 30 dias, com aviso ao dono e reativação em um clique.",
+    "en": "Pausing the schedule of jobs that failed every run in the last 30 days, with notice to the owner and one-click resume."
+   },
+   {
+    "acao": "migrar_job_compute",
+    "pt-BR": "Risco médio, com aprovação obrigatória: tirar um job de cluster all-purpose e rodá-lo em job compute com a especificação equivalente.",
+    "en": "Medium risk, approval required: move a job off an all-purpose cluster onto job compute with the equivalent spec."
+   },
+   {
+    "acao": "ligar_photon",
+    "pt-BR": "Risco médio, com aprovação obrigatória: ligar o Photon nos job clusters de um job, mostrando antes quando o ganho de tempo compensa o DBU/h maior.",
+    "en": "Medium risk, approval required: turn on Photon for a job's job clusters, showing first when the time saved outweighs the higher DBU/h."
+   },
+   {
+    "fase": 2,
+    "pt-BR": "Na próxima fase: frequência de jobs e pipelines e redimensionamento, sempre com o aceite do dono do dado.",
+    "en": "Next phase: job and pipeline frequency and resizing, always with the data owner's sign-off."
+   },
+   {
+    "fase": 2,
+    "pt-BR": "Na próxima fase: criar pipelines de validação (Spark Declarative Pipelines) numa área isolada, para testar a migração de um job e medir o custo real, sem tocar no job de produção.",
+    "en": "Next phase: create validation pipelines (Spark Declarative Pipelines) in an isolated area, to test a job migration and measure the real cost, without touching the production job."
+   }
+  ],
+  "rodape": {
+   "pt-BR": "Todo o resto aparece só no modo passo a passo. O time de plataforma pode desligar o modo automático por inteiro ou para cada uma dessas correções. Achados de configuração são conferidos no estado atual pela API e aparecem como Resolvido logo depois da correção; o efeito no custo vem do billing, com horas de atraso.",
+   "en": "Everything else is available only in step-by-step mode. The platform team can turn automatic mode off entirely or for each of these fixes. Configuration findings are checked against the current state via the API and show as Resolved right after the fix; the cost effect comes from billing, hours later."
+  }
+ },
+ "nunca": {
+  "titulo": {
+   "pt-BR": "O que o app nunca faz",
+   "en": "What the app never does"
+  },
+  "itens": [
+   {
+    "pt-BR": "Alterar qualquer coisa no modo passo a passo: ali ele só escreve o guia.",
+    "en": "Change anything in step-by-step mode: there it only writes the guide."
+   },
+   {
+    "pt-BR": "Apagar tabelas, dados ou arquivos.",
+    "en": "Delete tables, data or files."
+   },
+   {
+    "pt-BR": "Alterar permissões de acesso a dados.",
+    "en": "Change data access permissions."
+   },
+   {
+    "pt-BR": "Alterar código de notebooks, DAGs do orquestrador, bundles ou Terraform. Nesses casos ele entrega o passo a passo com a sugestão de mudança para o time responsável.",
+    "en": "Change notebook code, orchestrator DAGs, bundles or Terraform. In those cases it delivers the step-by-step guide with the suggested change for the owning team."
+   },
+   {
+    "pt-BR": "Alterar recursos gerenciados como código, porque a próxima implantação desfaria a mudança.",
+    "en": "Change resources managed as code, because the next deployment would undo the change."
+   },
+   {
+    "pt-BR": "Aplicar qualquer coisa sem a sua confirmação.",
+    "en": "Apply anything without your confirmation."
+   }
+  ]
+ },
+ "seguranca": {
+  "titulo": {
+   "pt-BR": "Segurança em cinco pontos",
+   "en": "Security in five points"
+  },
+  "itens": [
+   {
+    "icone": "mouse-pointer-click",
+    "titulo": {
+     "pt-BR": "Você escolhe o modo",
+     "en": "You choose the mode"
+    },
+    "texto": {
+     "pt-BR": "Passo a passo não altera nada; o automático só existe para as correções do catálogo habilitadas pelo time de plataforma (risco médio sempre com aprovação).",
+     "en": "Step by step changes nothing; automatic exists only for catalog fixes enabled by the platform team (medium risk always with approval)."
+    }
+   },
+   {
+    "icone": "eye",
+    "titulo": {
+     "pt-BR": "Simulação antes de tudo",
+     "en": "Simulation first"
+    },
+    "texto": {
+     "pt-BR": "No modo automático, toda correção mostra o antes, o depois e o impacto antes de rodar.",
+     "en": "In automatic mode, every fix shows the before, the after and the impact before it runs."
+    }
+   },
+   {
+    "icone": "user-check",
+    "titulo": {
+     "pt-BR": "Aprovação humana",
+     "en": "Human approval"
+    },
+    "texto": {
+     "pt-BR": "Nada é aplicado sem confirmação. Mudanças maiores exigem duas pessoas.",
+     "en": "Nothing is applied without confirmation. Bigger changes require two people."
+    }
+   },
+   {
+    "icone": "scroll-text",
+    "titulo": {
+     "pt-BR": "Trilha de auditoria",
+     "en": "Audit trail"
+    },
+    "texto": {
+     "pt-BR": "Cada ação fica registrada no app e no log de auditoria da Databricks: quem pediu e quem aprovou (pessoas) e qual identidade técnica executou.",
+     "en": "Every action is recorded in the app and in the Databricks audit log: who requested and who approved (people) and which technical identity executed."
+    }
+   },
+   {
+    "icone": "undo-2",
+    "titulo": {
+     "pt-BR": "Reversão",
+     "en": "Rollback"
+    },
+    "texto": {
+     "pt-BR": "A configuração anterior fica guardada e pode ser restaurada com um clique.",
+     "en": "The previous configuration is kept and can be restored with one click."
+    }
+   }
+  ]
+ },
+ "componentes": {
+  "titulo": {
+   "pt-BR": "Componentes",
+   "en": "Components"
+  },
+  "nos": [
+   "app",
+   "system_tables",
+   "warehouse",
+   "ia",
+   "motor",
+   "sp_leitor",
+   "sp_executor",
+   "auditoria",
+   "genie_code"
+  ]
+ },
+ "status": {
+  "titulo": {
+   "pt-BR": "Status agora",
+   "en": "Status now"
+  },
+  "campos": [
+   {
+    "chave": "versao",
+    "pt-BR": "Versão",
+    "en": "Version"
+   },
+   {
+    "chave": "modo",
+    "pt-BR": "Modo",
+    "en": "Mode"
+   },
+   {
+    "chave": "grupo_usuarios",
+    "pt-BR": "Acesso",
+    "en": "Access"
+   },
+   {
+    "chave": "modo_automatico",
+    "pt-BR": "Modo automático",
+    "en": "Automatic mode"
+   },
+   {
+    "chave": "sp_leitor",
+    "pt-BR": "Identidade de leitura",
+    "en": "Read identity"
+   },
+   {
+    "chave": "sp_executor",
+    "pt-BR": "Identidade de execução",
+    "en": "Execution identity"
+   },
+   {
+    "chave": "warehouse",
+    "pt-BR": "Warehouse",
+    "en": "Warehouse"
+   },
+   {
+    "chave": "endpoint_llm",
+    "pt-BR": "Modelo",
+    "en": "Model"
+   },
+   {
+    "chave": "n_workspaces",
+    "pt-BR": "Workspaces no escopo",
+    "en": "Workspaces in scope"
+   },
+   {
+    "chave": "workspaces_executor",
+    "pt-BR": "Execução configurada em",
+    "en": "Execution configured in"
+   },
+   {
+    "chave": "escopos",
+    "pt-BR": "Escopos concedidos ao app",
+    "en": "Scopes granted to the app"
+   }
+  ]
+ }
+}

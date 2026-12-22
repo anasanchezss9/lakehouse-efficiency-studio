@@ -1,0 +1,11 @@
+{% extends "_base.md.j2" %}
+{% block como %}
+1. Open the object: {{ f.link or host }}
+2. Review the finding's evidence with the owner and decide the fix.
+{% endblock %}
+{% block validar %}
+- Run the scan again after the fix.
+{% endblock %}
+{% block desfazer %}
+- Restore the configuration recorded before the change.
+{% endblock %}

@@ -1,0 +1,58 @@
+{% extends "_base.md.j2" %}
+{% block mudar %}
+- **Objeto:** {{ x.tipo_recurso }} `{{ f.objeto_nome }}` (`{{ f.objeto_id }}`), que não chega a zero quando ninguém usa.
+- **Evidência:** cobrança em {{ ev.fracao_horas }}% das horas do período; fração ociosa {{ ev.fracao_ociosa }}% ({{ ev.fonte_demanda }}).
+{% if x.tipo_recurso == "pool" %}
+- **Economia:** está no C21 deste pool (o mesmo custo de VM não conta duas vezes).
+{% endif %}
+{% endblock %}
+{% block antes %}
+- **Uso fora do horário:** confirme com o dono se há carga noturna ou de fim de semana que dependa do recurso ligado.
+{% if x.tipo_recurso == "serving" %}
+- **Partida a frio:** com scale-to-zero, a primeira chamada depois de parado espera o endpoint subir. Nunca automático.
+{% endif %}
+- **Como código:** se o recurso vem de Asset Bundle ou Terraform, mude no repositório.
+{% endblock %}
+{% block como %}
+{% if x.tipo_recurso == "warehouse" %}
+**Warehouse:** SQL Warehouses → `{{ f.objeto_nome }}` → **Edit** → *Scaling* mínimo = 1 (o máximo continua igual) e *Auto stop* curto.
+
+```bash
+databricks warehouses get {{ f.objeto_id }} > warehouse-antes.json
+databricks warehouses edit {{ f.objeto_id }} --json '{"min_num_clusters": 1}'
+```
+
+O modo automático do app faz essa mudança (min_num_clusters → 1) com dry-run, aprovação e reversão, quando o warehouse está liberado.
+{% elif x.tipo_recurso == "serving" %}
+**Serving:** ligue scale-to-zero na entidade servida (custom model/feature) ou zere o mínimo de provisioned throughput:
+
+```bash
+databricks serving-endpoints get {{ f.objeto_nome }} > endpoint-antes.json
+databricks serving-endpoints update-config {{ f.objeto_nome }} --json '{"served_entities": [{"name": "<entidade>", "entity_name": "<modelo>", "entity_version": "<versão>", "workload_size": "Small", "scale_to_zero_enabled": true}]}'
+```
+{% elif x.tipo_recurso == "lakebase" %}
+**Lakebase:** Compute → Lakebase → projeto `{{ x.projeto }}` → endpoint `{{ f.objeto_id }}` → **Edit compute** → ligue *Scale to zero* com um tempo de suspensão (ex.: 5 min). Em instância provisionada, pare a instância fora do horário de uso.
+{% else %}
+**Pool:** Compute → Pools → `{{ f.objeto_nome }}` → **Edit** → *Min idle* = 0 (ou um mínimo só no horário de pico, por job agendado).
+
+```bash
+databricks instance-pools get {{ f.objeto_id }} > pool-antes.json
+```
+{% endif %}
+
+**Horas com cobrança por dia:**
+
+```sql
+SELECT usage_date, count(DISTINCT date_trunc('HOUR', usage_start_time)) AS horas, round(sum(usage_quantity), 1) AS dbu
+FROM system.billing.usage
+WHERE workspace_id = '{{ f.workspace_id }}' AND usage_date >= current_date() - 30
+  AND '{{ f.objeto_id }}' IN (usage_metadata.warehouse_id, usage_metadata.endpoint_id, usage_metadata.instance_pool_id)
+GROUP BY 1 ORDER BY 1 DESC
+```
+{% endblock %}
+{% block validar %}
+- Nos próximos dias, as horas com cobrança devem cair para perto das horas com demanda.
+{% endblock %}
+{% block desfazer %}
+- Volte a configuração anterior a partir do arquivo salvo antes da mudança (ou pela reversão do app, se foi automática).
+{% endblock %}

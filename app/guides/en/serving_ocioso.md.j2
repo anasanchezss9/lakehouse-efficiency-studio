@@ -1,0 +1,47 @@
+{% extends "_base.md.j2" %}
+{% block mudar %}
+- **Object:** Model Serving endpoint `{{ f.objeto_nome }}` (`{{ f.objeto_id }}`), reserved capacity ({{ ev.tipo_oferta }}).
+- **Evidence:** cost of {{ cfg.moeda }} {{ ev.custo_mensal }}/month, {{ ev.requisicoes_periodo }} requests in the period; request log: {{ ev.log_requisicoes }}.
+- **Options:** delete the endpoint (if nobody uses it) or let it scale to zero (custom model and feature serving: `scale_to_zero_enabled = true`; provisioned throughput: `min_provisioned_throughput = 0`).
+{% endblock %}
+{% block antes %}
+{% if not x.log_confirmado %}
+- **Confirm traffic first:** the request log (AI Gateway usage tracking) is not confirmed for this endpoint. Zero requests in the table does not prove nobody calls it. Check the endpoint metrics in the UI (Serving → endpoint → *Metrics*) or turn on usage tracking and wait a few days.
+{% endif %}
+- **Cold start:** with scale-to-zero, the first call after an idle period waits for the endpoint to start (seconds to a few minutes on GPU). Agree with the application owner.
+- **Never automatic:** the app does not change serving on its own (medium risk because of cold starts).
+- **Required permission:** "Can manage" (CAN_MANAGE) on the endpoint.
+{% endblock %}
+{% block como %}
+**See the current configuration:**
+
+```bash
+databricks serving-endpoints get {{ f.objeto_nome }} > endpoint-before.json
+```
+
+**Custom model or feature serving: enable scale-to-zero** (same model and version; only the scale changes):
+
+```bash
+databricks serving-endpoints update-config {{ f.objeto_nome }} --json '{"served_entities": [{"name": "<entity name>", "entity_name": "<model>", "entity_version": "<version>", "workload_size": "Small", "scale_to_zero_enabled": true}]}'
+```
+
+**Provisioned throughput:** Serving → endpoint → **Edit** → *Minimum provisioned throughput* = 0 (or move to pay-per-token, if the model has it).
+
+**Delete, if nobody uses it:** Serving → endpoint → **Delete** (keep `endpoint-before.json` to recreate it).
+
+**Traffic logged in the period:**
+
+```sql
+SELECT date(u.request_time) AS day, count(*) AS requests
+FROM system.serving.endpoint_usage u
+JOIN system.serving.served_entities s ON s.served_entity_id = u.served_entity_id
+WHERE s.endpoint_id = '{{ f.objeto_id }}' AND u.request_time >= current_date() - 90
+GROUP BY 1 ORDER BY 1 DESC
+```
+{% endblock %}
+{% block validar %}
+- The endpoint billing (`billing_origin_product = 'MODEL_SERVING'`, `usage_metadata.endpoint_id = '{{ f.objeto_id }}'`) should drop to zero in hours without calls.
+{% endblock %}
+{% block desfazer %}
+- Restore the previous minimum scale with `update-config` using `endpoint-before.json`, or recreate the endpoint from it.
+{% endblock %}

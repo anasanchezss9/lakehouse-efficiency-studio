@@ -1,0 +1,52 @@
+{% extends "_base.md.j2" %}
+{% block mudar %}
+- **Change:** convert the external Delta tables of schema `{{ x.schema or f.objeto_nome }}` to **managed** with `ALTER TABLE … SET MANAGED` and then turn on **predictive optimization** on the schema.
+- **Evidence:** {{ ev.tabelas }} external table(s) without automatic maintenance.
+- **Why:** external tables do not get Predictive Optimization (compaction, VACUUM, statistics and automatic liquid clustering).
+{% endblock %}
+{% block antes %}
+- **Requirements:** DBR 17.3 LTS or newer (or serverless); table owner or `MANAGE`; Delta tables only.
+- **Stop first** any `OPTIMIZE`/`VACUUM` jobs scheduled on these tables.
+- **Streams:** anything reading or writing the table as a stream must be **restarted** after the conversion.
+- **One table at a time**, starting with the least critical; the conversion copies data to managed storage.
+- **Rollback:** `ALTER TABLE … UNSET MANAGED` turns the table back to external within the documented window.
+{% endblock %}
+{% block como %}
+**External Delta tables of the schema:**
+
+```sql
+SELECT table_catalog, table_schema, table_name, data_source_format
+FROM system.information_schema.tables
+WHERE table_catalog || '.' || table_schema = '{{ x.schema or f.objeto_nome }}' AND table_type = 'EXTERNAL'
+ORDER BY table_name
+```
+
+**Conversion (one table):**
+
+```sql
+ALTER TABLE {{ x.schema or f.objeto_nome }}.<table> SET MANAGED
+```
+
+**After converting all of them:** turn on predictive optimization on the schema (in the app, the "Predictive optimization on the schema" action):
+
+```sql
+ALTER SCHEMA {{ x.schema or f.objeto_nome }} ENABLE PREDICTIVE OPTIMIZATION
+```
+{% endblock %}
+{% block validar %}
+- The table should show as `MANAGED`:
+
+```sql
+SELECT table_name, table_type FROM system.information_schema.tables
+WHERE table_catalog || '.' || table_schema = '{{ x.schema or f.objeto_nome }}'
+```
+
+- Within a few days, Predictive Optimization operations should show up in `system.storage.predictive_optimization_operations_history`.
+{% endblock %}
+{% block desfazer %}
+- Within the documented window:
+
+```sql
+ALTER TABLE {{ x.schema or f.objeto_nome }}.<table> UNSET MANAGED
+```
+{% endblock %}

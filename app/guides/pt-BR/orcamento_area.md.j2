@@ -1,0 +1,33 @@
+{% extends "_base.md.j2" %}
+{% block mudar %}
+- **Mudança:** acompanhar o gasto da área `{{ x.area }}` contra o orçamento e garantir que o serverless dela tenha **budget policy**, para aparecer por área nos orçamentos da conta.
+- **Evidência:** gasto do mês até ontem {{ cfg.moeda }} {{ ev.gasto_mes }}; projeção {{ cfg.moeda }} {{ ev.projecao_mes }}; orçamento {{ ev.orcamento }}; serverless sem budget policy {{ cfg.moeda }} {{ ev.serverless_sem_policy }}.
+{% endblock %}
+{% block antes %}
+- **Exige admin de conta** para criar budgets e budget policies.
+- **Cortar o gasto ao atingir o orçamento não é recurso nativo:** o budget só alerta. Pausar agendamentos (C14) ou limitar compute (C33) depois do alerta é decisão da {{ org }}, com aprovação.
+{% endblock %}
+{% block como %}
+**1. Budget policy por área** (console de conta → *Usage* → *Budget policies*): uma policy por área com a tag `{{ tag }} = {{ x.area }}`, atribuída aos usuários ou grupos da área. Todo serverless deles passa a levar a tag.
+
+**2. Budget com alerta por e-mail** (console de conta → *Usage* → *Budgets*): filtro pela tag `{{ tag }} = {{ x.area }}`, valor mensal e destinatários (dono da área e FinOps).
+
+**3. Associe a policy nos jobs e pipelines serverless** que hoje não têm (`budget_policy_id` no bundle).
+
+**Serverless sem budget policy por área no mês:**
+
+```sql
+SELECT coalesce(custom_tags['{{ tag }}'], '(sem tag)') AS area, billing_origin_product,
+       round(sum(usage_quantity), 1) AS dbu
+FROM system.billing.usage
+WHERE product_features.is_serverless AND usage_metadata.budget_policy_id IS NULL
+  AND usage_date >= trunc(current_date(), 'MM')
+GROUP BY ALL ORDER BY dbu DESC
+```
+{% endblock %}
+{% block validar %}
+- No próximo scan, o serverless da área deve aparecer com `budget_policy_id` e o achado de governança some; o de orçamento continua enquanto a projeção passar do limite.
+{% endblock %}
+{% block desfazer %}
+- Remova ou ajuste a budget policy e o budget no console de conta.
+{% endblock %}

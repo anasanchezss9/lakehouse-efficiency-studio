@@ -1,0 +1,54 @@
+{% extends "_base.md.j2" %}
+{% set b = x.binding if x.binding is mapping else {} %}
+{% block mudar %}
+- **Mudança proposta:** atualizar `{{ f.objeto_nome }}` na cadência **{{ ev.cadencia_sugerida[lang] if ev.cadencia_sugerida is mapping else ev.cadencia_sugerida }}** (hoje: {{ ev.cadencia_atual[lang] if ev.cadencia_atual is mapping else ev.cadencia_atual }}).
+- **Por que não piora ninguém:** a cadência necessária é a do consumidor mais exigente em todos os caminhos abaixo do produtor: **{{ ev.cadencia_necessaria[lang] if ev.cadencia_necessaria is mapping else ev.cadencia_necessaria }}**, definida por {{ b.get('subtipo', '—') }} `{{ b.get('nome', '—') }}` (lê a cada ~{{ ev.intervalo_leitura_p50 }} min no p50; p90 {{ ev.intervalo_leitura_p90 }} min).
+- **Caminho até o consumidor limitante:** {{ (x.caminho | join(' → ')) if x.caminho is iterable and x.caminho is not string else '—' }}.
+- **Execuções por dia:** {{ ev.execucoes_dia }} → {{ ev.execucoes_dia_sugeridas }}. O fluxo tem {{ ev.tabelas_no_fluxo }} tabela(s) e {{ ev.consumidores_no_fluxo }} consumidor(es) conhecidos; {{ ev.ramos_sem_consumidor }} ramo(s) sem consumidor não limitam a cadência.
+{% endblock %}
+{% block antes %}
+- **Valide com os donos dos consumidores:** a aba **Tempestividade** mostra o diagrama do fluxo inteiro (produtor → tabelas → consumidores) com o consumidor limitante destacado. Confirme com quem usa cada tabela final que a nova cadência atende, inclusive leituras fora do Unity Catalog (extração por storage, cópia para outro sistema), que a linhagem não vê.
+- **Heurística:** necessidade de cada consumidor ≈ p50 do intervalo entre leituras distintas (leituras a menos de 3 min contam como uma). Consumidor com poucas leituras no período conta como diário e baixa a confiança.
+{% if x.janela_leitura is iterable and x.janela_leitura is not string and x.janela_leitura %}
+- **Horário de uso:** o consumidor limitante lê entre {{ x.janela_leitura[0] }}h e {{ x.janela_leitura[1] }}h ({{ cfg.fuso_horario }}). Agende para terminar antes do primeiro acesso do dia.
+{% endif %}
+{% endblock %}
+{% block como %}
+**1. Job com agendamento (cron):** em *Jobs & Pipelines → {{ f.objeto_nome }} → Schedules & Triggers*, troque o intervalo; ou pela API (o app faz isso na correção automática, com aprovação e reversão):
+
+```bash
+databricks jobs get {{ f.objeto_id }} > job.json      # guarde para desfazer
+databricks jobs update --json '{"job_id": {{ f.objeto_id }}, "new_settings": {"schedule": {"quartz_cron_expression": "0 0 * * * ?", "timezone_id": "{{ cfg.fuso_horario }}", "pause_status": "UNPAUSED"}}}'
+```
+
+Cron Quartz das cadências-padrão: 15 min `0 0/15 * * * ?` · 30 min `0 0/30 * * * ?` · 1 h `0 0 * * * ?` · 2 h `0 0 0/2 * * ?` · 6 h `0 0 0/6 * * ?` · diária `0 0 6 * * ?`. Se o job está num Asset Bundle, mude o `schedule` no `databricks.yml` e implante (o automático fica travado).
+
+**2. Streaming estruturado:** troque o trigger contínuo por execução agendada que processa o acumulado, mantendo o checkpoint:
+
+```python
+(df.writeStream
+   .trigger(availableNow=True)          # era .trigger(processingTime="1 minute") ou sem trigger
+   .option("checkpointLocation", "<mesmo checkpoint>")
+   .toTable("<tabela>"))
+```
+
+E agende o job na cadência sugerida (job não contínuo). Para manter um stream ligado mas mais espaçado, `.trigger(processingTime="60 minutes")` reduz micro-batches, mas o cluster continua ligado: a economia vem do `availableNow` agendado.
+
+**3. Spark Declarative Pipelines:** em *Pipeline settings*, mude *Pipeline mode* de **Continuous** para **Triggered** (`"continuous": false`) e crie um job com uma tarefa de pipeline agendada na cadência sugerida.
+{% endblock %}
+{% block validar %}
+Depois de alguns dias, confira que as escritas seguem a nova cadência e que os consumidores continuam lendo normalmente:
+
+```sql
+SELECT date(event_time) AS dia, count(DISTINCT date_trunc('MINUTE', event_time)) AS escritas
+FROM system.access.table_lineage
+WHERE coalesce(entity_metadata.job_info.job_id, entity_metadata.dlt_pipeline_info.dlt_pipeline_id) = '{{ f.objeto_id }}'
+  AND target_table_full_name IS NOT NULL AND event_date >= current_date() - 7
+GROUP BY ALL ORDER BY dia
+```
+
+- A aba Tempestividade, na próxima análise, deve mostrar o produtor como "ok" ou "limitado" na cadência nova.
+{% endblock %}
+{% block desfazer %}
+- Volte o `schedule` anterior (guardado no `job.json`) ou use **Reverter** na mudança automática; no streaming, volte o trigger anterior (o checkpoint continua válido); no pipeline, volte para *Continuous*.
+{% endblock %}

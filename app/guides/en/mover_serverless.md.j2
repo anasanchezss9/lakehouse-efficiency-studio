@@ -1,0 +1,47 @@
+{% extends "_base.md.j2" %}
+{% block mudar %}
+- **Change:** run job `{{ f.objeto_nome }}` on **serverless** instead of the classic job cluster, after an A/B.
+- **Evidence:** {{ ev.execucoes }} runs; {{ ev.fracao_sem_tarefa }}% of paid time without a task; {{ ev.min_cluster_por_execucao }} cluster minutes per run; CPU p50 of {{ ev.cpu_p50 }}%.
+- **Range:** from {{ cfg.moeda }} {{ ev.faixa_min_mensal }} to {{ cfg.moeda }} {{ ev.faixa_max_mensal }} per month. Serverless removes startup and the cluster paid without a task, but its DBU costs more and already includes infrastructure; the result only counts once measured.
+{% endblock %}
+{% block antes %}
+- **Network:** jobs that reach private resources (databases, Kafka, internal APIs) need serverless connectivity configured (NCC with Private Link / Private Service Connect and, on GCP, an internal load balancer). Without it, the job stays on classic.
+- **Dependencies:** cluster libraries become the serverless `environment`; init scripts are not supported.
+- **Budget:** attach the area's budget policy before moving (see C36), so serverless spend shows up per area.
+{% endblock %}
+{% block como %}
+**A/B:** duplicate the job, change only the compute to serverless and run it once or twice at the same time; compare duration and cost from billing.
+
+**In the bundle:** remove `job_clusters` and `job_cluster_key` from notebook/Python tasks and declare the environment:
+
+```yaml
+resources:
+  jobs:
+    my_job:
+      environments:
+        - environment_key: default
+          spec: {client: "2", dependencies: ["<current cluster packages>"]}
+      tasks:
+        - task_key: main
+          environment_key: default     # no job_cluster_key: the task runs on serverless
+      budget_policy_id: <area policy>
+```
+
+**In the UI:** Jobs & Pipelines → job → task → *Compute* → **Serverless**.
+
+**Cost of both versions in the A/B:**
+
+```sql
+SELECT usage_metadata.job_id, usage_metadata.job_run_id, product_features.is_serverless,
+       round(sum(usage_quantity), 2) AS dbu
+FROM system.billing.usage
+WHERE usage_metadata.job_id IN ('{{ f.objeto_id }}', '<copy id>') AND usage_date >= current_date() - 7
+GROUP BY ALL ORDER BY 1, 2
+```
+{% endblock %}
+{% block validar %}
+- The serverless copy should finish in the same time (or less) and cost within the range; only then switch the original job.
+{% endblock %}
+{% block desfazer %}
+- Put `job_clusters`/`job_cluster_key` back on the task and redeploy (or switch the compute in the UI).
+{% endblock %}
