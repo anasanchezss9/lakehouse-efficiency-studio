@@ -15,13 +15,13 @@ preset_demo: varejo-streaming-pesado
 fonte_dados: sintetico
 
 organizacao:
-  nome: "Aurora Varejo (empresa fictícia)"   # em modo demo, só nos dados sintéticos
+  nome: "Aurora Retail (fictitious company)"   # em modo demo, só nos dados sintéticos
   nome_real: ""                   # em modo demo, nos dados reais (vazio: nome do workspace hub)
   logo: ""                      # URL ou caminho em /static/brand/; vazio usa só o nome
 
 cloud: gcp                      # gcp | aws | azure (escolhe o adaptador de cloud)
 regiao: us-east4
-idioma_padrao: pt-BR            # pt-BR | en
+idioma_padrao: en                # pt-BR | en
 fuso_horario: America/Sao_Paulo # horários de acesso na aba Tempestividade (C45) e agendamentos sugeridos
 tema: neutro                    # neutro | databricks
 
