@@ -11,6 +11,7 @@ interface AdminOut { editaveis: Editavel[]; historico: Registro[]; ignorados: st
 
 const GRUPOS = ['modo_automatico', 'aprovacao', 'cambio', 'orcamentos', 'propositos', 'limiares']
 const fmt = (v: any) => (Array.isArray(v) ? v.join(', ') : typeof v === 'boolean' ? (v ? 'true' : 'false') : String(v))
+const valor = (t: (k: string) => string, v: any) => (v === 'ligado' || v === 'desligado' ? t(`a.v.${v}`) : fmt(v))
 
 export default function Admin() {
   const { t } = useI18n()
@@ -108,7 +109,7 @@ function AdminConfig({ d, err, filtro, setFiltro, edit, setEdit, salvar }: {
               <td>
                 {edit?.chave === e.chave ? (
                   <Campo e={e} valor={edit.valor} onChange={(v) => setEdit({ ...edit, valor: v })} />
-                ) : <b>{e.chave.startsWith('propositos.') ? t(`prop.${e.valor}`) : fmt(e.valor)}</b>}
+                ) : <b>{e.chave.startsWith('propositos.') ? t(`prop.${e.valor}`) : valor(t, e.valor)}</b>}
               </td>
               <td className="num">
                 {edit?.chave === e.chave ? (
@@ -129,7 +130,7 @@ function AdminConfig({ d, err, filtro, setFiltro, edit, setEdit, salvar }: {
           <thead><tr><th>{t('a.when')}</th><th>{t('a.key')}</th><th>{t('a.change')}</th><th>{t('a.who')}</th><th>{t('a.reason')}</th></tr></thead>
           <tbody>{d.historico.map((r) => (
             <tr key={r.chave + r.versao}><td className="small">{r.alterado_em.replace('T', ' ').slice(0, 19)}</td><td><code>{r.chave}</code></td>
-              <td>{fmt(r.anterior)} → <b>{fmt(r.valor)}</b></td><td className="small">{r.alterado_por}</td><td className="small">{r.motivo}</td></tr>
+              <td>{valor(t, r.anterior)} → <b>{valor(t, r.valor)}</b></td><td className="small">{r.alterado_por}</td><td className="small">{r.motivo}</td></tr>
           ))}</tbody>
         </table>
       )}

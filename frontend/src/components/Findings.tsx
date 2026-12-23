@@ -5,6 +5,8 @@ import { statusDoCheck } from '../filtro'
 import { useI18n } from '../i18n'
 import { CheckChip, OrigemPill, SevDot, StatusPill } from './bits'
 
+const TIPOS_OBJETO = ['area', 'catalogo', 'cluster', 'dag', 'job', 'pool', 'produto', 'schema', 'serving', 'tabela', 'warehouse', 'workspace']
+
 export default function Findings({ scan, cfg, onOpen, filtroInicial }: {
   scan: Scan; cfg: PublicConfig; onOpen: (id: string) => void; filtroInicial?: FiltroAchados | null
 }) {
@@ -69,7 +71,7 @@ export default function Findings({ scan, cfg, onOpen, filtroInicial }: {
               <td className="f-title">{tx(f.titulo)} <StatusPill s={f.status} />
                 {f.status === 'aberto' && f.recente?.queda && <span className="pill warn" data-queda title={t('rec.pill_tip')}>{t('rec.pill')}</span>}
                 {f.status === 'aberto' && f.resolucao?.reaberto_pela_analise && <span className="pill warn" data-reaberto>{t('res.reaberto_pill')}</span>}
-                <small><OrigemPill f={f} /> {f.objeto_tipo} · {f.objeto_id}</small></td>
+                <small><OrigemPill f={f} /> {TIPOS_OBJETO.includes(f.objeto_tipo) ? t(`tipo.${f.objeto_tipo}`) : f.objeto_tipo} · {f.objeto_id}</small></td>
               <td>{f.workspace_nome}</td>
               <td className="num">{f.economia_mensal ? money(f.economia_mensal, cfg.moeda) : '—'}</td>
               <td><span className={`conf conf-${f.confianca}`}>{t(`conf.${f.confianca}`)}</span></td>

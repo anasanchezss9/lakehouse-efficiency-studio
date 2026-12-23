@@ -1039,5 +1039,19 @@
   "fd.see_flow": "ver na tempestividade",
   "fr.foco_ausente": "O produtor desta tabela não tem fluxo guardado na tempestividade (sem custo mínimo, cadência diária, disparado por orquestrador externo ou fora do filtro de workspaces). Abaixo, o fluxo de maior economia.",
   "fr.k_opp_net": "na economia potencial",
-  "fr.k_opp_tip": "Soma só o que entra na economia potencial da Visão geral: sem os fluxos de confiança baixa e sem contar duas vezes o que outro achado já conta no mesmo job. A lista mostra a economia de cada fluxo sozinho."
+  "fr.k_opp_tip": "Soma só o que entra na economia potencial da Visão geral: sem os fluxos de confiança baixa e sem contar duas vezes o que outro achado já conta no mesmo job. A lista mostra a economia de cada fluxo sozinho.",
+  "tipo.area": "area",
+  "tipo.catalogo": "catalogo",
+  "tipo.cluster": "cluster",
+  "tipo.dag": "dag",
+  "tipo.job": "job",
+  "tipo.pool": "pool",
+  "tipo.produto": "produto",
+  "tipo.schema": "schema",
+  "tipo.serving": "serving",
+  "tipo.tabela": "tabela",
+  "tipo.warehouse": "warehouse",
+  "tipo.workspace": "workspace",
+  "a.v.ligado": "ligado",
+  "a.v.desligado": "desligado"
 }

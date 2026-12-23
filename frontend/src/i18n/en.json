@@ -1039,5 +1039,19 @@
   "fd.see_flow": "see in freshness",
   "fr.foco_ausente": "This table's producer has no flow stored in freshness (below the minimum cost, daily cadence, triggered by an external orchestrator or outside the workspace filter). Below, the flow with the largest savings.",
   "fr.k_opp_net": "in potential savings",
-  "fr.k_opp_tip": "Adds only what goes into the Overview's potential savings: without low-confidence flows and without counting twice what another finding already counts on the same job. The list shows each flow's savings on its own."
+  "fr.k_opp_tip": "Adds only what goes into the Overview's potential savings: without low-confidence flows and without counting twice what another finding already counts on the same job. The list shows each flow's savings on its own.",
+  "tipo.area": "area",
+  "tipo.catalogo": "catalog",
+  "tipo.cluster": "cluster",
+  "tipo.dag": "DAG",
+  "tipo.job": "job",
+  "tipo.pool": "pool",
+  "tipo.produto": "product",
+  "tipo.schema": "schema",
+  "tipo.serving": "serving endpoint",
+  "tipo.tabela": "table",
+  "tipo.warehouse": "warehouse",
+  "tipo.workspace": "workspace",
+  "a.v.ligado": "on",
+  "a.v.desligado": "off"
 }
