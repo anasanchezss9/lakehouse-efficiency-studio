@@ -23,6 +23,13 @@ Dois minutos de app ([vídeo, MP4](docs/media/demo5-table-quarantine-en.mp4)): u
 nunca lida, a linhagem que mostra quem grava e quem lê, e a quarentena aplicada como tag e comentário, que o app relê
 para confirmar, com a reversão a um clique.
 
+Vídeos curtos, um por tela (em inglês):
+
+- [Como o app funciona](docs/media/demo0-how-the-app-works-en.mp4) (1:48): o que ele lê, o que corrige sozinho e com qual identidade.
+- [Freshness](docs/media/demo6-freshness-en.mp4) (1:52): com que frequência cada tabela é gravada, comparada com a frequência de leitura.
+- [Mapa completo de freshness](docs/media/demo7-full-freshness-map-en.mp4) (1:29): todos os workspaces num só grafo, até um nó.
+- [Matriz de prioridade](docs/media/demo8-priority-matrix-en.mp4) (1:24): cada achado por ganho e esforço, para escolher o que fazer primeiro.
+
 ## Resultado
 
 Números do Overview do app de demonstração, no preset sintético: 30 dias, seis workspaces, fonte Synthetic, a preço de

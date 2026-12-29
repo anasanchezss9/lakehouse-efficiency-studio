@@ -23,6 +23,13 @@ Two minutes of the app ([video, MP4](docs/media/demo5-table-quarantine-en.mp4)):
 and read almost never, the lineage that shows who writes and who reads it, and the quarantine applied as a tag and a
 comment that the app rereads to confirm, with the rollback one click away.
 
+Shorter clips, one per screen:
+
+- [How the app works](docs/media/demo0-how-the-app-works-en.mp4) (1:48): what it reads, what it fixes on its own and with which identity.
+- [Freshness](docs/media/demo6-freshness-en.mp4) (1:52): how often each table is written compared with how often it is read.
+- [Full freshness map](docs/media/demo7-full-freshness-map-en.mp4) (1:29): every workspace on one graph, down to a single node.
+- [Priority matrix](docs/media/demo8-priority-matrix-en.mp4) (1:24): each finding by gain and effort, to pick what to do first.
+
 ## Results
 
 Figures on the Overview of the demo app, for the synthetic preset: 30 days, six workspaces, the Synthetic source, at
